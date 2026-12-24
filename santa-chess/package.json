@@ -1,0 +1,17 @@
+{
+  "name": "sleighmate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sleighmate: a Santa-themed 3D chess game, built into one offline HTML file.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@fontsource-variable/sansita-swashed": "^5.3.1",
+    "@fontsource/sansita": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
