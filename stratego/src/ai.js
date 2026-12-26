@@ -1,5 +1,5 @@
 // The computer's general. It is given only a view (see Game.view): it guesses at the hidden pieces, plays the guesses forward, and picks what does best on average.
-import { SPY, SCOUT, MINER, MARSHAL, GENERAL, COLONEL, BOMB, FLAG, COUNT, N, SIZE, file, row, isLake, fight, reach, movable } from './engine.js';
+import { SPY, SCOUT, MINER, MARSHAL, GENERAL, COLONEL, BOMB, FLAG, COUNT, N, SIZE, file, row, isLake, fight, reach, movable, heavy } from './engine.js';
 
 const pick = (list, weight, rnd) => { let sum = 0; for (const x of list) sum += weight(x); let q = rnd() * sum; for (const x of list) if ((q -= weight(x)) <= 0) return x; return list[list.length - 1]; };
 
@@ -29,7 +29,9 @@ const DEEP = [9, 1.6, .5, .12];
 function imagine(view, hidden, pool, rnd) {
   const left = [...pool], b = new Int8Array(SIZE); for (let s = 0; s < SIZE; s++) { const p = view.cells[s]; if (p && p.rank) b[s] = p.side * p.rank; }
   const foe = -view.side, deep = s => foe > 0 ? row(s) : 9 - row(s); let still = hidden.filter(s => !view.cells[s].moved); const take = (list, w, r) => { const s = pick(list, w, rnd); b[s] = foe * r; left[r]--; still = still.filter(x => x !== s); return s; };
-  if (left[FLAG] && still.length) { const f = take(still, s => DEEP[Math.min(3, deep(s))], FLAG); while (left[BOMB] > 0 && still.length) take(still, s => (Math.abs(file(s) - file(f)) + Math.abs(row(s) - row(f)) === 1 ? 7 : 1) * [2.2, 1.6, .9, .5][Math.min(3, deep(s))], BOMB); }
+  // whoever went into the smoke is still there, or right next to it
+  for (const f of view.fog || []) { const c = f.squares.filter(s => !b[s]); if (left[f.rank] > 0 && c.length) take(c, s => s === c[0] ? c.length : 1, f.rank); }
+  const n = still.length / 7, fixed = s => view.cells[s].still; if (left[FLAG] && still.length) { const f = take(still, s => DEEP[Math.min(3, deep(s))] * (fixed(s) ? n : 1), FLAG); for (const s of still.filter(fixed)) if (left[BOMB] > 0) take([s], () => 1, BOMB); while (left[BOMB] > 0 && still.length) take(still, s => (Math.abs(file(s) - file(f)) + Math.abs(row(s) - row(f)) === 1 ? 7 : 1) * [2.2, 1.6, .9, .5][Math.min(3, deep(s))], BOMB); }
   while (left[BOMB] > 0 && still.length) take(still, () => 1, BOMB);
   const bag = []; for (let r = 1; r <= 10; r++) for (let i = 0; i < left[r]; i++) bag.push(r); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
   // A piece that has come forward to fight is a little more likely to be strong; one left at home, weak.
@@ -66,17 +68,34 @@ class Mind {
     } return lo;
   }
 }
+// ---------- The special weapons ----------
+// Is there a good use for one of them now? worth: how good an ordinary move has to be to come first.
+const KEEN = { easy: .35, medium: .7, hard: .92 };
+function weapon(view, level, rnd, hidden) {
+  const { mine, his } = view.kit, side = view.side, keen = KEEN[level], C = view.cells, own = [], foes = []; C.forEach((p, s) => { if (p) (p.side === side ? own : foes).push(s); }); const gap = (a, b) => Math.abs(file(a) - file(b)) + Math.abs(row(a) - row(b));
+  const swap = s => { const l = [s - N, s + N, file(s) ? s - 1 : -1, file(s) < 9 ? s + 1 : -1].filter(q => q >= 0 && q < SIZE && C[q]?.side === side && !C[q].seen && !C[q].still); return l.length && rnd() < .6 ? l[Math.floor(rnd() * l.length)] : s; };
+  if (mine.smoke && rnd() < keen) { // hide the flag when it has been found out, a vehicle from the missile, the marshal from the spy
+    const s = own.find(s => C[s].still && C[s].rank === FLAG) ?? (his.missile ? own.filter(s => C[s].seen && heavy(C[s].rank)).sort((a, b) => C[b].rank - C[a].rank)[0] : undefined); if (s !== undefined) return { use: 'smoke', at: s, to: swap(s), worth: C[s].rank === FLAG ? 900 : 70 };
+    const m = own.find(s => C[s].seen && C[s].rank === MARSHAL && foes.some(f => !C[f].rank && C[f].moved && gap(f, s) < 3)); if (m !== undefined && !view.lost[-side].includes(SPY)) return { use: 'smoke', at: m, to: swap(m), worth: 90 };
+  }
+  if (mine.missile && rnd() < keen) { const t = foes.filter(s => C[s].seen && heavy(C[s].rank)).sort((a, b) => C[b].rank - C[a].rank)[0]; if (t !== undefined && (C[t].rank === COLONEL || view.count > 60 || rnd() < .3)) return { use: 'missile', at: t, worth: C[t].rank === COLONEL ? 110 : 65 }; }
+  if (mine.radar && view.count > 14 && hidden.length && rnd() < keen * (.05 + Math.min(.25, view.count / 500))) { // somebody who came forward, close to one of my best
+    const best = own.filter(s => C[s].rank >= COLONEL && C[s].rank <= MARSHAL), score = s => (C[s].moved ? 5 : 1) + (best.length ? Math.max(0, 6 - Math.min(...best.map(b => gap(b, s)))) : 0) + rnd() * 3; const t = hidden.filter(s => !C[s].still).sort((a, b) => score(b) - score(a))[0]; if (t !== undefined) return { use: 'radar', at: t, worth: 40 };
+  }
+  return null;
+}
 export const LEVELS = { easy: { guesses: 4, depth: 1, noise: 26, ms: 250 }, medium: { guesses: 12, depth: 2, noise: 6, ms: 600 }, hard: { guesses: 60, depth: 3, noise: .5, ms: 1400 } };
 export function think(view, level = 'medium', { rnd = Math.random, now = () => performance.now(), ms } = {}) {
   const L = LEVELS[level], side = view.side, foe = -side, start = now(), limit = ms ?? L.ms, hidden = [], pool = [...COUNT]; for (const r of view.lost[foe]) pool[r]--;
   const last = view.recent.filter(m => m.side === side), roots = [];
   for (let s = 0; s < SIZE; s++) {
-    const p = view.cells[s]; if (!p) continue; if (p.side === foe) { if (p.rank) pool[p.rank]--; else hidden.push(s); continue; } if (!movable(p.rank)) continue;
-    for (const to of reach(s, side, p.rank === SCOUT, q => view.cells[q]?.side || 0)) { const l3 = last.slice(-3); if (l3.length === 3 && l3[2].from === to && l3[2].to === s && l3[1].from === s && l3[1].to === to && l3[0].from === to && l3[0].to === s) continue; roots.push({ from: s, to, v: 0, n: 0 }); }
+    const p = view.cells[s]; if (!p || view.bogged?.includes(s)) continue; if (p.side === foe) { if (p.rank) pool[p.rank]--; else hidden.push(s); continue; } if (!movable(p.rank)) continue;
+    for (const to of reach(s, side, p.rank === SCOUT, q => view.cells[q]?.side || 0)) { if (view.mud && Math.abs(file(to) - file(s)) + Math.abs(row(to) - row(s)) > 3) continue; const l3 = last.slice(-3); if (l3.length === 3 && l3[2].from === to && l3[2].to === s && l3[1].from === s && l3[1].to === to && l3[0].from === to && l3[0].to === s) continue; roots.push({ from: s, to, v: 0, n: 0 }); }
   }
   if (!roots.length) return null;
   // What a piece is worth changes with what is left: a spy without a marshal to stab is only a scout on foot.
   const has = (sd, r) => view.lost[sd].filter(x => x === r).length < COUNT[r], worth = [side, foe].map(sd => { const w = [...WORTH]; if (!has(-sd, MARSHAL)) w[SPY] = 6; const bombs = 6 - view.lost[-sd].filter(x => x === BOMB).length, miners = 5 - view.lost[sd].filter(x => x === MINER).length; w[MINER] = bombs ? 22 + 60 / Math.max(1, miners) : 14; if (!has(-sd, MARSHAL)) { w[GENERAL] = 300; if (!has(-sd, GENERAL)) w[COLONEL] = 240; } return w; });
+  const special = view.kit && weapon(view, level, rnd, hidden);
   const mind = new Mind(worth), key = new Set(last.map(m => m.from * 100 + m.to)); let done = 0;
   for (let g = 0; g < L.guesses; g++) {
     const b = imagine(view, hidden, pool, rnd), v0 = mind.start(b, side), T = mind.T;
@@ -91,5 +110,8 @@ export function think(view, level = 'medium', { rnd = Math.random, now = () => p
     if (q || far) if (!p.seen) m.v -= REVEAL[p.rank]; if (q && !q.rank) m.v += q.moved ? 9 : 6; // finding out who somebody is has a value of its own
     if (!p.moved) m.v -= p.rank === MINER ? 3 : 1; if (key.has(m.to * 100 + m.from)) m.v -= 7; if (key.has(m.from * 100 + m.to)) m.v -= 3; m.v += (rnd() + rnd() - 1) * L.noise + rnd() * .6;
   }
-  roots.sort((x, y) => y.v - x.v); return { from: roots[0].from, to: roots[0].to, guesses: done, nodes: mind.nodes, ms: now() - start };
+  roots.sort((x, y) => y.v - x.v);
+  // A weapon goes before an ordinary move, but not before a good capture or the flag.
+  if (special) { const calm = roots.filter(m => !view.cells[m.to]), usual = calm.length ? calm[Math.floor(calm.length / 2)].v : roots[0].v; if (roots[0].v - usual < special.worth) return { use: special.use, at: special.at, to: special.to }; }
+  return { from: roots[0].from, to: roots[0].to, guesses: done, nodes: mind.nodes, ms: now() - start };
 }

@@ -1,8 +1,10 @@
 // All sound is made in the browser, so there is nothing to download. The tunes are traditional and out of copyright.
 import { WW2 } from './era.js';
+import { Songs } from './songs.js';
 let ac, out, musicOut, timer = 0;
 const boot = () => {
   if (ac) return ac.state === 'suspended' ? ac.resume() : 0;
+  try { speechSynthesis.getVoices(); } catch { /* no voices here */ } // the first call only makes the browser fetch its list
   ac = new AudioContext(); out = ac.createGain(); out.gain.value = .5;
   const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination);
   musicOut = ac.createGain(); musicOut.gain.value = .32; musicOut.connect(out);
@@ -87,7 +89,7 @@ const TUNES44 = {
   joy: { beat: .42, notes: 'E5 1 E5 1 F5 1 G5 1 G5 1 F5 1 E5 1 D5 1 C5 1 C5 1 D5 1 E5 1 E5 1.5 D5 .5 D5 2 E5 1 E5 1 F5 1 G5 1 G5 1 F5 1 E5 1 D5 1 C5 1 C5 1 D5 1 E5 1 D5 1.5 C5 .5 C5 2' },
 };
 if (WW2) {
-  delete MARCHES.malbrough; const rest = { ...MARCHES }; for (const k of Object.keys(MARCHES)) delete MARCHES[k]; Object.assign(MARCHES, TUNES44, rest); // Yankee Doodle, the Ode to Joy, and the anthems of the Free French and the British
+  Object.assign(MARCHES, TUNES44); // for the end of a game; what is played in between is in songs.js
   Object.assign(PLAY, {
     tank: t => { motor(t, 1.3, 46, 74, .5, { beat: .075, cut: 420 }); }, jeep: t => motor(t, 1.05, 80, 168, .24), bike: t => { motor(t, 1.1, 92, 236, .26, { cut: 1300 }); for (let u = 0; u < .8; u += .045) noiseHit(t + u, .03, .12, 'bandpass', 500, 260); }, gallop: t => motor(t, .55, 48, 70, .4, { beat: .08, cut: 420 }),
     shot: t => crack(t, .5), round: t => crack(t, .3), pop: t => crack(t, .07), ping: t => { for (const f of [1900, 2830]) tone(f * (1 + Math.random() * .3), t, .22, .05); }, cannon: t => cannonShot(t, .8), toss: t => noiseHit(t, .2, .12, 'bandpass', 500, 1500, 1, out, .05), incoming: t => whistle(t, .26, 2100, 700, .13), beep: (t, n) => tone(780 + n * 30, t, .07, .11, 'square'), click: t => { tap(t, .3); noiseHit(t + .05, .03, .3, 'highpass', 4000, 3000); }, fuse: t => { for (let i = 0; i < 9; i++) tone(1250, t + i * .08 - i * i * .002, .04, .1, 'square'); },
@@ -97,10 +99,33 @@ if (WW2) {
     win: (t, side) => { cannonShot(t, .6); march(side < 0 ? 'joy' : 'yankee', t + .5, side < 0 ? 15 : 28, .8); cheer(t + .9, .28); },
   });
 }
+// The hand-cranked siren of an outpost: twice up, and slowly down.
+PLAY.alarm = t => { const l = ac.createBiquadFilter(), g = ac.createGain(), T = 4.4; l.type = 'lowpass'; l.frequency.value = 1700; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.15, t + .5); g.gain.setValueAtTime(.15, t + 2.9); g.gain.linearRampToValueAtTime(0, t + T); l.connect(g); g.connect(out); for (const [k, type] of [[1, 'sawtooth'], [1.006, 'square'], [1.5, 'triangle']]) { const o = ac.createOscillator(), v = ac.createGain(); v.gain.value = type === 'square' ? .3 : .5; o.type = type; o.frequency.setValueAtTime(190 * k, t); for (const [d, f] of [[.9, 610], [1.7, 430], [2.5, 610], [T, 170]]) o.frequency.linearRampToValueAtTime(f * k, t + d); o.connect(v); v.connect(l); o.start(t); o.stop(t + T + .05); } };
+// "Alarm!", twice, by a voice the device has itself; without one, two short shouts.
+function cry(side) {
+  try { const all = speechSynthesis.getVoices().filter(v => v.localService), v = all.find(v => v.lang.startsWith(side > 0 ? 'en-US' : 'de')) || all.find(v => v.lang.startsWith('en')) || all.find(v => v.lang.startsWith('de')); if (v) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance('Alarm! Alarm!'); u.voice = v; u.lang = v.lang; u.rate = 1.15; u.pitch = 1.15; u.volume = 1; speechSynthesis.speak(u); return 'voice'; } } catch { /* no voices here */ }
+  for (const d of [.05, .62]) for (const [at, len, f0, f1, A, B] of [[0, .16, 190, 215, 760, 1200], [.17, .34, 260, 200, 700, 1050]]) { const t = ac.currentTime + d + at, g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.5, t + .03); g.gain.setValueAtTime(.45, t + len * .6); g.gain.linearRampToValueAtTime(0, t + len); g.connect(out); for (const [F, q, a] of [[A, 5, 1], [B, 7, .7], [2500, 9, .2]]) { const b = ac.createBiquadFilter(), v = ac.createGain(), o = ac.createOscillator(); b.type = 'bandpass'; b.frequency.value = F; b.Q.value = q; v.gain.value = a; o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + len); o.connect(b); b.connect(v); v.connect(g); o.start(t); o.stop(t + len); } }
+  return 'shout';
+}
+// The special weapons: pings going out and one coming back, a motor that comes nearer, a long hiss.
+Object.assign(PLAY, {
+  radar: t => { if (!WW2) { for (const d of [0, .11, .22]) { tap(t + d, .3); tone(1800 + d * 900, t + d, .09, .05); } return; } for (const [d, f, v] of [[0, 1180, .16], [.55, 1180, .13], [1.1, 1180, .1], [1.28, 1570, .16]]) { tone(f, t + d, .5, v); tone(f * 2.01, t + d, .22, v * .25); } noiseHit(t, 1.9, .05, 'bandpass', 500, 1500, 3, out, .5); },
+  missile: t => { noiseHit(t, 1.75, .55, 'bandpass', 260, 1500, .7, out, 1.3); noiseHit(t, 1.7, .4, 'lowpass', 160, 420, .7, out, 1.2); if (!WW2) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(430, t + 1.6); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.07, t + 1.4); g.gain.linearRampToValueAtTime(0, t + 1.68); o.connect(g); g.connect(out); o.start(t); o.stop(t + 1.7); },
+  smoke: t => { drop(t, 190, 70, .16, .35); noiseHit(t + .05, 1.9, .3, 'bandpass', 3800, 1500, .5, out, .12); noiseHit(t + .1, 1.6, .2, 'lowpass', 700, 250, .7, out, .3); },
+  drift: t => noiseHit(t, .9, .1, 'bandpass', 500, 900, .8, out, .4),
+});
+PLAY.thunder = t => { const far = .5 + Math.random() * .5; if (far > .8) noiseHit(t, .12, .3, 'highpass', 1500, 500); for (let i = 0; i < 4; i++) noiseHit(t + i * (.25 + Math.random() * .3), 1.6 - i * .2, .5 * far * (1 - i * .17), 'lowpass', 260 - i * 30, 45, .7, out, .06); drop(t, 62, 26, 1.8, .5 * far); };
+let shower = null; const songs = WW2 ? new Songs({ snare, bass: (t, vol, to) => { drop(t, 92, 46, .24, vol, to); noiseHit(t, .05, vol * .25, 'lowpass', 500, 120, .7, to); } }) : null;
 export const sound = {
-  on: true, music: false, wake() { try { boot(); } catch { /* no audio on this device */ } },
-  play(kind, side = 1) { if (this.on && ac) PLAY[kind]?.(ac.currentTime + .01, side); },
-  setMusic(on) {
+  on: true, music: false, songs, wake() { try { boot(); } catch { /* no audio on this device */ } if (songs && ac && this.music && !songs.on) songs.start(ac, musicOut); },
+  play(kind, side = 1) { if (songs && (kind === 'win' || kind === 'lose' || kind === 'sad')) songs.hush(); if (this.on && ac) PLAY[kind]?.(ac.currentTime + .01, side); },
+  alarm(side) { if (this.on && ac) return cry(side); },
+  rain(k) { // one long loop of noise: the hiss of the drops and the patter on the ground
+    if (!this.on) k = 0; if (!ac || (!shower && !k)) return; if (!shower) { const n = ac.sampleRate * 3, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < .004 ? 1 : .32); const s = ac.createBufferSource(), hi = ac.createBiquadFilter(), lo = ac.createBiquadFilter(), v = ac.createGain(); s.buffer = b; s.loop = true; hi.type = 'highpass'; hi.frequency.value = 700; lo.type = 'lowpass'; lo.frequency.value = 5200; v.gain.value = 0; s.connect(hi); hi.connect(lo); lo.connect(v); v.connect(out); s.start(); shower = { v, k: 0 }; }
+    if (Math.abs(shower.k - k) > .01 || (!k && shower.k)) { shower.k = k; shower.v.gain.setTargetAtTime(k * .16, ac.currentTime, .3); }
+  },
+  setMusic(on, wait) {
+    if (songs) { this.music = on; if (!on) songs.stop(); else if (ac) songs.start(ac, musicOut, wait); return; }
     this.music = on; clearTimeout(timer); if (!on || !ac) return;
     const run = i => {
       if (!this.music) return;

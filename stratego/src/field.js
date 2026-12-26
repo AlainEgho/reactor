@@ -6,6 +6,7 @@ import { canvasTexture } from './board.js';
 import { WW2 } from './era.js';
 import { litter44 } from './world44.js';
 import { noise, groundAt, landColour } from './world.js';
+import { LAND, LAKES, RIVERS, RANGES, trace } from './europe.js';
 
 const SPAN = 10.24, TAU = Math.PI * 2, smooth = THREE.MathUtils.smoothstep;
 const PIT = [[-3.1, -.75, .42], [3.55, .7, .36], [.25, .3, .5], [-4.35, 1.05, .3], [4.5, -2.1, .3], [-1.45, 3.1, .3], [1.6, -3.4, .34], [-3.6, -3.7, .28], [3.2, 4.1, .3]];
@@ -25,6 +26,14 @@ function earth() {
     }
     lx.putImageData(a, 0, 0); mx.putImageData(b, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(low, 0, 0, S, S);
     for (let i = 0; i < 5200; i++) { const x = rand(0, S), y = rand(0, S), r = rand(.008, .07) * U, up = rand() < .5, w = rand(0, 3); both((c, bump) => { c.fillStyle = bump ? tone(up ? 190 : 60, .3) : up ? 'rgba(196,164,112,.17)' : 'rgba(36,24,14,.2)'; c.beginPath(); c.ellipse(x, y, r, r * rand(.5, .8), w, 0, 7); c.fill(); }); }
+    // Europe, in shades of the earth itself: damp slate for the sea, dry clay for the land, and the coast as a low step that catches the light
+    { const sea = document.createElement('canvas'); sea.width = sea.height = H; const s = sea.getContext('2d'); s.scale(.5, .5); s.lineJoin = 'round'; s.fillStyle = 'rgb(26,44,58)'; s.fillRect(0, 0, S, S); s.globalCompositeOperation = 'destination-out'; trace(s, LAND, X); s.fill(); s.globalCompositeOperation = 'source-over'; trace(s, LAKES, X); s.fill();
+      g.save(); trace(g, LAND, X); g.clip(); g.fillStyle = 'rgba(206,172,112,.07)'; g.fillRect(0, 0, S, S); for (const [w, a] of [[.5, .035], [.26, .05], [.1, .10]]) { g.strokeStyle = `rgba(250,216,150,${a})`; g.lineWidth = w * U; trace(g, LAND, X); g.stroke(); }
+      // the mountains: little peaks, one flank in the light
+      for (const r of RANGES) for (let i = 0; i < r.length - 1; i++) { const [a, b] = [r[i], r[i + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .085); for (let k = 0; k < n; k++) { const x = X(a[0] + (b[0] - a[0]) * k / n + rand(-.07, .07)), y = X(a[1] + (b[1] - a[1]) * k / n + rand(-.06, .06)), q = rand(.05, .1) * U; for (const [e, style, v] of [[-1, 'rgba(24,15,9,.42)', 60], [1, 'rgba(232,200,146,.34)', 225]]) for (const [c, col] of [[g, style], [h, tone(v, .6)]]) { c.fillStyle = col; c.beginPath(); c.moveTo(x, y - q); c.lineTo(x + e * q * .95, y + q * .65); c.lineTo(x + e * q * .1, y + q * .4); c.closePath(); c.fill(); } } } g.restore();
+      g.globalAlpha = .56; g.drawImage(sea, 0, 0, S, S); g.globalAlpha = 1; g.save(); g.beginPath(); g.rect(0, 0, S, S); for (const r of LAND) { r.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](X(x), X(z))); g.closePath(); } g.clip('evenodd'); for (const [w, a] of [[.42, .06], [.26, .08], [.1, .12]]) { g.strokeStyle = `rgba(132,170,186,${a})`; g.lineWidth = w * U; trace(g, LAND, X); g.stroke(); } g.restore();
+      g.strokeStyle = 'rgba(40,62,76,.55)'; g.lineWidth = .028 * U; trace(g, RIVERS, X, false); g.stroke(); g.strokeStyle = 'rgba(18,12,8,.62)'; g.lineWidth = .026 * U; trace(g, [...LAND, ...LAKES], X); g.stroke();
+      h.fillStyle = tone(176, .8); trace(h, LAND, X); h.fill(); h.strokeStyle = tone(96, .5); h.lineWidth = .03 * U; trace(h, RIVERS, X, false); h.stroke(); }
     // the guns were dragged through here: pairs of ruts
     for (const pts of [[[-5.3, -2.7], [-1.5, -1.9], [.2, .1], [.6, 5.3]], [[5.3, -3.4], [3.2, -.9], [.1, .4], [-5.3, 2.6]], [[4.0, -5.3], [4.3, -1], [3.9, 2], [5.3, 4.4]]]) for (const off of [-.17, .17]) {
       const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))), line = Array.from({ length: 90 }, (_, i) => { const p = c.getPoint(i / 89), t = c.getTangent(i / 89); return [X(p.x - t.z * off + (noise(i * .4, off * 9) - .5) * .03), X(p.z + t.x * off)]; });
@@ -55,7 +64,7 @@ function rise(world) {
     const x = a.getX(i), z = a.getZ(i), R = (Math.abs(x) ** 5 + Math.abs(z) ** 5) ** .2, k = smooth(R, 6.05, 8.5), top = Math.max(Math.abs(x), Math.abs(z)) < 4.5 ? -.16 : -.008 + (noise(x * 1.7, z * 1.7) - .5) * .12 * smooth(R, 5.95, 6.8);
     a.setY(i, top + (groundAt(x, z) - .05 - top) * k); landColour(c, x, z); col.set([c.r, c.g, c.b], i * 3); uv.setXY(i, x / 9, z / 9);
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: world.soil, roughness: .92 })); m.receiveShadow = true; return m;
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: world.soil, roughness: .92 })); m.receiveShadow = true; world.soaks.push(m.material); return m;
 }
 export const heightAt = (x, z) => { const R = (Math.abs(x) ** 5 + Math.abs(z) ** 5) ** .2, top = -.008 + (noise(x * 1.7, z * 1.7) - .5) * .12 * smooth(R, 5.95, 6.8); return top + (groundAt(x, z) - .05 - top) * smooth(R, 6.05, 8.5); };
 
@@ -87,5 +96,5 @@ function pools(world) { // rain standing in the shell holes, holding the sky
 
 // sheet: the ground plan of the squares, with holes where the ponds are.
 export function makeField(world, sheet) {
-  const g = new THREE.Group(), { map, bump } = earth(), top = new THREE.Mesh(sheet, new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.2, roughness: .93, transparent: true })); top.rotation.x = -Math.PI / 2; top.receiveShadow = true; g.add(rise(world), top, WW2 ? litter44(heightAt) : litter(), tufts(), pools(world)); return g;
+  const g = new THREE.Group(), { map, bump } = earth(), top = new THREE.Mesh(sheet, new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.2, roughness: .93, transparent: true })); top.rotation.x = -Math.PI / 2; top.receiveShadow = true; world.soaks.push(top.material); g.add(rise(world), top, WW2 ? litter44(heightAt) : litter(), tufts(), pools(world)); return g;
 }

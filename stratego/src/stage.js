@@ -45,7 +45,7 @@ export class Stage {
   frame(az, el) {
     const i = this.insets(), W = innerWidth, H = innerHeight, cam = this.camera.clone(); cam.clearViewOffset();
     const fw = Math.max(120, W - i.l - i.r), fh = Math.max(120, H - i.t - i.b), v = new THREE.Vector3(), pts = [];
-    const near = Math.cos(az) > 0 ? 1 : -1; for (const x of [-5.3, 5.3]) pts.push([x, 0, near * 5.35], [x, 0, near * -5.3], [x * .85, 1.25, near * -4.6]);
+    const near = Math.cos(az) > 0 ? 1 : -1; for (const x of [-5.3, 5.3]) pts.push([x, 0, near * 5.35], [x, 0, near * -5.3], [x * .85, this.head || 1.25, near * -4.6]);
     let lo = 6, hi = 70, box;
     for (let n = 0; n < 22; n++) {
       const d = (lo + hi) / 2; this.place(cam, { az, el, dist: d, y: 0 }, { x: 0, y: 0 });

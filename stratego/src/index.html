@@ -24,24 +24,30 @@
     <fieldset data-ai><legend>Level</legend><div class="opts">
       <label><input type="radio" name="level" value="easy" checked><span>Easy</span></label><label><input type="radio" name="level" value="medium"><span>Medium</span></label><label><input type="radio" name="level" value="hard"><span>Hard</span></label></div></fieldset>
     <fieldset data-ai><legend>You command</legend><div class="opts">
-      <label><input type="radio" name="side" value="fr" checked><span>The Allies, first move</span></label><label><input type="radio" name="side" value="uk"><span>The Germans</span></label><label><input type="radio" name="side" value="any"><span>Either</span></label></div></fieldset>
+      <label><input type="radio" name="side" value="fr" checked><span>The Allies, first<i class="w"> move</i></span></label><label><input type="radio" name="side" value="uk"><span>The Germans</span></label><label><input type="radio" name="side" value="any"><span>Either</span></label></div></fieldset>
+    <fieldset><legend>Rules</legend><div class="opts"><label><input type="radio" name="rules" value="special" checked><span>Special weapons</span></label><label><input type="radio" name="rules" value="classic"><span>Classic</span></label></div></fieldset>
+    <fieldset class="live"><legend>Live</legend><div class="opts"><label><input type="checkbox" data-live="weather"><span>Weather</span></label><label><input type="checkbox" data-live="day"><span>Day and night</span></label></div></fieldset>
     <div class="go"><button class="main" id="start">Start game</button><button type="button" class="second" id="resume" hidden>Carry on</button></div>
     <button type="button" class="link" id="who">How to play</button>
   </form>
 </main>
 
 <div id="hud" hidden>
-  <section class="tag" id="tagTop" aria-label="Opponent"><img class="face" alt=""><div class="id"><b class="nm"></b><span class="who"></span></div><div class="left"></div></section>
-  <section class="tag" id="tagBot" aria-label="Near side"><img class="face" alt=""><div class="id"><b class="nm"></b><span class="who"></span></div><div class="left"></div></section>
+  <section class="tag" id="tagTop" aria-label="Opponent"><img class="face" alt=""><div class="id"><b class="nm"></b><span class="who"></span></div><div class="arms"></div><div class="left"></div></section>
+  <section class="tag" id="tagBot" aria-label="Near side"><img class="face" alt=""><div class="id"><b class="nm"></b><span class="who"></span></div><div class="arms"></div><div class="left"></div></section>
   <section id="tray" aria-label="Pieces to place"><h2>Your army</h2><div id="trayRows"></div></section>
   <div id="toast" role="status"></div>
+  <div id="tune" aria-hidden="true"></div>
+  <div id="alarm" aria-hidden="true">Alarm! Alarm!</div>
+  <div id="kit" role="group" aria-label="Special weapons, one use each"></div>
   <nav id="bar" aria-label="Game">
     <form id="view" aria-label="View" hidden>
       <fieldset><legend>Ground</legend><div class="opts"><label><input type="radio" name="ground" value="1"><span>Battlefield</span></label><label><input type="radio" name="ground" value="0"><span>Map table</span></label></div></fieldset>
       <fieldset><legend>Stands and dots</legend><div class="opts"><label><input type="radio" name="discs" value="0"><span>None</span></label><label><input type="radio" name="discs" value="1"><span>Blue and red</span></label></div></fieldset>
       <fieldset><legend>Pieces look at</legend><div class="opts"><label><input type="radio" name="faces" value="1"><span>Me</span></label><label><input type="radio" name="faces" value="0"><span>The enemy</span></label></div></fieldset>
       <fieldset><legend>Watch fights</legend><div class="opts"><label><input type="radio" name="near" value="1"><span>Close up</span></label><label><input type="radio" name="near" value="0"><span>From above</span></label></div></fieldset>
-      <fieldset class="raids"><legend>Planes and guns</legend><div class="opts"><label><input type="radio" name="raids" value="1"><span>Now and then</span></label><label><input type="radio" name="raids" value="0"><span>Never</span></label></div></fieldset>
+      <fieldset class="raids"><legend>Planes, guns, alarms</legend><div class="opts"><label><input type="radio" name="raids" value="1"><span>Now and then</span></label><label><input type="radio" name="raids" value="0"><span>Never</span></label></div></fieldset>
+      <fieldset class="live"><legend>Live</legend><div class="opts"><label><input type="checkbox" data-live="weather"><span>Weather</span></label><label><input type="checkbox" data-live="day"><span>Day and night</span></label></div></fieldset>
       <fieldset><legend>Armies</legend><div class="opts"><label><input type="radio" name="era" value="1"><span>1944</span></label><label><input type="radio" name="era" value="0"><span>Waterloo</span></label></div></fieldset>
     </form>
     <p id="status"></p>
@@ -67,7 +73,8 @@
 <section id="curtain" hidden aria-labelledby="curT"><img id="curPic" alt=""><h2 id="curT"></h2><p id="curP"></p><button class="main" id="lift" type="button"></button></section>
 <section id="over" hidden aria-labelledby="overTitle"><img id="overPic" alt=""><h2 id="overTitle"></h2><p id="overText"></p><div class="go"><button class="main" id="again" type="button">Play again</button><button class="second" id="look" type="button">See the field</button><button class="second" id="toMenu" type="button">Menu</button></div></section>
 <dialog id="cast" aria-labelledby="castT"><header><h2 id="castT">How to play</h2><button id="castClose" type="button" aria-label="Close">×</button></header>
-  <div class="rules"><p>First place your forty pieces on your four rows: pick a kind, then tap squares, or let Fill do it.</p><p>Take the enemy flag and you win. Every piece moves one square forwards, backwards or sideways, never diagonally and never into the ponds.</p><p>Enemy pieces stand under a cloak until somebody fights them. Attack by moving onto a piece: both are revealed, the higher number wins, and equal numbers both fall. A boot marks a cloaked piece that has moved, so it cannot be a mine or the flag.</p></div>
+  <div class="rules"><p>First place your forty pieces on your four rows: pick a kind, then tap squares, or let Fill do it.</p><p>Take the enemy flag and you win. Every piece moves one square forwards, backwards or sideways, never diagonally and never into the ponds.</p><p>Enemy pieces stand under a cloak until somebody fights them. Attack by moving onto a piece: both are revealed, the higher number wins, and equal numbers both fall. A boot marks a cloaked piece that has moved, so it cannot be a mine or the flag.</p>
+    <div id="arms"><h3>Special weapons</h3><p>Each side has three, for one use each, and using one takes your turn. The start screen also offers the classic game, without them.</p><ul id="armRows"></ul><h3>Weather and light</h3><p id="skyText"></p></div></div>
   <ul id="castRows"></ul></dialog>
 <script>/*JS*/</script>
 </body>

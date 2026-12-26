@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Game, COUNT, complete, SPY, SCOUT, MINER, SERGEANT, LIEUTENANT, CAPTAIN, MAJOR, COLONEL, GENERAL, MARSHAL, BOMB, FLAG, file, row, name, home as homeSquares, movable, isLake } from './engine.js';
+import { Game, COUNT, complete, SPY, SCOUT, MINER, SERGEANT, LIEUTENANT, CAPTAIN, MAJOR, COLONEL, GENERAL, MARSHAL, BOMB, FLAG, file, row, name, home as homeSquares, movable, isLake, KIT } from './engine.js';
 import { arrange, think as consider } from './ai.js';
 import { Stage, ease } from './stage.js';
 import { World } from './world.js';
@@ -14,6 +14,9 @@ import { march, meet, unveil, turn, facing, Idle } from './battle.js';
 import { Badges, badgeURL } from './badges.js';
 import { blow } from './kit.js';
 import { sound } from './sound.js';
+import { Weather } from './weather.js';
+import { WEAPON, ICON, scan, strike, screen as smokeScreen, drift } from './specials.js';
+import { Outposts } from './outpost.js';
 
 const $ = id => document.getElementById(id), body = document.body;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,12 +26,13 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem('hiddenhand:' + k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem('hiddenhand:' + k, JSON.stringify(v)); } catch { /* private window: play on without saving */ } },
 };
-let stage, world, table, marks, badges, shade, pics, idle;
+let stage, world, weather, posts, table, marks, badges, shade, pics, idle;
 let game = new Game(), cfg = { mode: 'ai', level: 'easy', human: 1 };
 let phase = 'menu';   // menu | setup | curtain | play | over
 let me = 0;           // whose eyes we see through: 1, -1, or 0 while the device changes hands
 let fighters = [];   // the two in a close-up; anyone who would stand in front of them ducks out of the picture
 let busy = false, turnId = 0, view = 1, sel = -1, legal = [], hover = -1, cursor = -1, hint = null, closeUps = true, faces = true, rough = true, discs = false, raids = true, air = null, front = null, tray = 0, news = '', after = null;
+let aiming = null, smokeAt = -1; // the special weapon in hand, and whom the smoke is for while a partner is being chosen
 const men = new Map(); // square -> mesh
 // Which way a piece looks: at the player holding the device, or at the enemy.
 const yawOf = side => faces && phase !== 'menu' ? (view > 0 ? 0 : Math.PI) : facing(side), ease1 = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
@@ -56,8 +60,14 @@ function recloak() { idle.clear(); for (const [s, m] of men) { const r = shown(g
 const MINE = TITLE[BOMB].toLowerCase(), rankName = (side, r) => WHO[side][r] + (r < BOMB ? `, rank ${r}` : '');
 
 // The map table or the bare field; pieces on coloured stands or on their own feet. Whoever is in the middle of something changes at the next chance.
-let stale = false; function scenery(again) { table.userData.ground(rough); stands(discs); marks.colours(discs); badges.plain = !discs; front?.seat(); stale ||= !!again; }
+let stale = false; function scenery(again) { table.userData.ground(rough); stands(discs); marks.colours(discs); badges.plain = !discs; front?.seat(); posts?.seat(!rough); stale ||= !!again; }
 function restand() { if (!stale || busy) return; stale = false; idle.clear(); for (const m of men.values()) dress(m, m.userData.side, m.userData.shows); }
+
+// ---------- The outposts ----------
+// Where the light of one side can look for the other: every man, but rather one with room to move. Who he is plays no part.
+function huntable(side) { const l = []; for (let s = 0; s < 100; s++) { const p = game.cells[s]; if (!p || p.side === side) continue; const v = at(s), free = [s - 10, s + 10, file(s) ? s - 1 : -1, file(s) < 9 ? s + 1 : -1].some(q => q >= 0 && q < 100 && !isLake(q) && game.cells[q]?.side !== p.side); l.push([v.x, v.z, free ? 5 : 1]); } return l.length ? l : [[(Math.random() - .5) * 8, -side * (1.5 + Math.random() * 3), 1]]; }
+let crier = null; function alarm(tower, side) { const el = $('alarm'); el.dataset.side = side; el.classList.add('on'); crier = { tower, end: performance.now() + 3400 }; sound.alarm(side); front?.salute(side); }
+function callOut(near) { const el = $('alarm'); if (performance.now() > crier.end || phase === 'menu') { el.classList.remove('on'); crier = null; return; } el.classList.toggle('far', near); const v = crier.tower.g.position.clone(); v.y += 1.95; v.project(stage.camera); const tag = $('tagTop').getBoundingClientRect(), up = portrait(), w = el.offsetWidth / 2 + 8, x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight; el.style.transform = `translate(${Math.min(innerWidth - w, Math.max(up ? w : tag.right + w, x))}px,${Math.min(innerHeight - 160, Math.max(el.offsetHeight + 8 + (up ? tag.bottom : 0), y))}px) translate(-50%,-100%)`; }
 
 // ---------- A turn ----------
 const mine = () => !busy && (phase === 'setup' || (phase === 'play' && game.winner === null && game.turn === me));
@@ -65,11 +75,11 @@ const save = () => store.set('game', { game: game.save(), cfg, phase: phase === 
 
 async function play(from, to) {
   if (busy || phase !== 'play') return; const id = ++turnId, gone = () => id !== turnId; busy = true; clearSel(); hint = null; hover = -1;
-  const a = men.get(from), d = men.get(to), p = game.cells[from], foe = game.cells[to], ra = shown(p), rd = foe && shown(foe), e = game.play(from, to); save(); for (const m of [a, d]) if (m) { idle.stop(m); m.userData.duck = 1; m.visible = true; m.scale.setScalar(1); } men.delete(from); paint(); hud();
+  const a = men.get(from), d = men.get(to), p = game.cells[from], foe = game.cells[to], ra = shown(p), rd = foe && shown(foe), caught = posts?.spot(p.side, at(from), at(to), a), e = game.play(from, to, { lit: !!(caught && game.kit) }), unseen = e.veiled && p.side !== me; save(); for (const m of [a, d]) if (m) { idle.stop(m); m.userData.duck = 1; m.visible = true; m.scale.setScalar(1); } men.delete(from); paint(); hud();
   const kit = { stage, world, sound: { play: (...x) => { if (!gone()) sound.play(...x); } } }, goal = at(to), dir = goal.clone().sub(at(from)).normalize();
   if (!foe) {
-    men.set(to, a); await march({ ...kit, m: a, to: goal, rank: ra }); if (gone()) return; if (!ra && p.seen) await unveil({ ...kit, m: a, side: p.side, rank: p.rank }); if (gone()) return;
-    if (Math.abs(Math.sin((a.rotation.y - yawOf(p.side)) / 2)) > .03) turn(stage, a, yawOf(p.side)); kit.sound.play('move'); news = p.seen && !ra ? `${SIDE[p.side]} sent a ${WW2 ? 'scout racing' : 'skirmisher running'} to ${name(to)}.` : `${SIDE[p.side]} moved from ${name(from)} to ${name(to)}.`; say(news);
+    men.set(to, a); if (unseen) { const S = [at(from), goal]; while (S.length < 6) { const s = Math.floor(Math.random() * 100); if (!isLake(s)) S.push(at(s)); } a.visible = false; a.position.copy(goal); await drift(kit, S); a.visible = true; } else await march({ ...kit, m: a, to: goal, rank: ra }); if (gone()) return; if (!ra && p.seen) await unveil({ ...kit, m: a, side: p.side, rank: p.rank }); if (gone()) return;
+    if (Math.abs(Math.sin((a.rotation.y - yawOf(p.side)) / 2)) > .03) turn(stage, a, yawOf(p.side)); if (!unseen) kit.sound.play('move'); news = e.lit ? `The ${posts.laser > .5 ? 'laser' : 'searchlight'} caught ${an(TITLE[p.rank].toLowerCase())} of ${SIDE[p.side].replace('The', 'the')} at ${name(to)}.` : e.veiled ? `${SIDE[p.side]} moved somebody in the mist.` : p.seen && !ra ? `${SIDE[p.side]} sent a ${WW2 ? 'scout racing' : 'skirmisher running'} to ${name(to)}.` : `${SIDE[p.side]} moved from ${name(from)} to ${name(to)}.`; say(news); if (e.lit) toast(p.side === me && cfg.mode === 'ai' ? `They have seen your ${TITLE[p.rank].toLowerCase()}` : `Caught in the light: ${an(TITLE[p.rank].toLowerCase())}`, 2600);
   } else {
     const near = closeUps && !calm; if (!near) stage.rush = 1.5; if (near) body.classList.add('near'); fighters = near ? [a, d] : []; await march({ ...kit, m: a, to: goal.clone().addScaledVector(dir, WW2 ? -1 : -.76), rank: ra }); if (gone()) return;
     await meet({ ...kit, a, d, A: p.rank, D: foe.rank, result: e.result, veiled: { a: !ra, d: !rd }, near, on: w => { if (gone()) return; if (w === 'known') versus(e, p.side); if (w === 'result') verdict(e, p.side); } }); if (gone()) return;
@@ -77,13 +87,44 @@ async function play(from, to) {
     if (game.winner === null) endClose(); if (front && e.result) front.salute(e.result > 0 ? p.side : -p.side); if (e.result > 0) { await march({ ...kit, m: a, to: goal, rank: p.rank, sec: .4 }); if (gone()) return; turn(stage, a, yawOf(p.side)); }
     news = tell(e, p.side); say(news);
   }
-  if (gone()) return; stage.rush = 1; busy = false; paint(); hud(); if (game.winner !== null) return finish();
-  if (cfg.mode === 'two') { await stage.wait(foe ? .5 : .35); if (!gone()) curtain(game.turn, () => { show('play'); startTurn(); }); } else computer();
+  if (!gone()) after1(id, foe ? .5 : .35);
 }
+// What follows every turn, whether somebody moved or a weapon was used.
+async function after1(id, pause) {
+  stage.rush = 1; busy = false; skyNow(); paint(); hud(); if (game.winner !== null) return finish();
+  if (cfg.mode === 'two') { await stage.wait(pause); if (id === turnId) curtain(game.turn, () => { show('play'); startTurn(); }); } else { if (pause > 1) await stage.wait(1.2); if (id === turnId) computer(); }
+}
+const an = w => (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w;
+
+// ---------- The special weapons ----------
+const spots = () => !aiming ? [] : smokeAt >= 0 ? [smokeAt, ...game.partners(smokeAt)] : game.targets(aiming), WEAPONS = kind => ({ radar: WW2 ? 'the radar' : 'the spyglass', missile: WW2 ? 'a Tomahawk' : 'a rocket', smoke: 'smoke' })[kind];
+function arm(kind) { // press once to aim, again to put it away
+  if (!mine() || phase !== 'play' || !game.kit?.[game.turn][kind]) return; sound.wake(); const again = aiming === kind; clearSel(); hint = null; $('board').focus({ preventScroll: true }); if (again) { sound.play('swap'); paint(); hud(); return; }
+  if (!game.targets(kind).length) { sound.play('no'); toast({ radar: 'Nobody is left to look at', missile: `No ${WW2 ? 'tank or jeep' : 'colonel or major'} of theirs is known yet`, smoke: 'They don’t know any of your men yet' }[kind], 2600); paint(); hud(); return; }
+  aiming = kind; sound.play('pick'); say(aimText()); paint(); hud();
+}
+const aimText = () => ({ radar: 'Tap a hidden enemy to see who it is', missile: `Tap a known ${WW2 ? 'tank or jeep' : 'colonel or major'} to destroy it`, smoke: smokeAt < 0 ? 'Tap the man to hide again' : 'Tap a neighbour to swap places, or him again to stay' })[aiming];
+function aimAt(s) {
+  if (!spots().includes(s)) { sound.play('no'); clearSel(); paint(); hud(); return; }
+  if (aiming === 'smoke' && smokeAt < 0 && game.partners(s).length) { smokeAt = s; sound.play('pick'); say(aimText()); paint(); hud(); return; } fire(aiming, smokeAt < 0 ? s : smokeAt, s);
+}
+async function fire(kind, s, to = s) {
+  if (busy || phase !== 'play') return; const id = ++turnId, gone = () => id !== turnId; busy = true; clearSel(); hint = null; hover = -1; const p = game.cells[s], m = men.get(s), side = game.turn, knew = shown(p), near = [s, ...(kind === 'smoke' ? game.partners(s) : [])], e = game.use(kind, s, to); save();
+  for (const q of near) { const x = men.get(q); idle.stop(x); x.userData.duck = 1; x.visible = true; x.scale.setScalar(1); } paint(); hud(); const kit = { stage, world, sound: { play: (...x) => { if (!gone()) sound.play(...x); } } }, S = SIDE[side]; if (side !== me) toast(`${S} use ${WEAPONS(kind)}`, 2400);
+  if (kind === 'radar') { await scan(kit, at(s), side); if (gone()) return; const w = p.seen && TITLE[p.rank].toLowerCase(); if (w && !knew) await unveil({ ...kit, m, side: p.side, rank: p.rank }); if (gone()) return; news = w ? `${S} found out ${an(w)} at ${name(s)}.` : `${S} looked at ${name(s)}: it does not move, so it is a ${MINE} or the flag.`; toast(p.side === me ? (w ? `They know your ${w} now` : `They know your ${p.rank === FLAG ? 'flag' : MINE} doesn’t move`) : w ? `It is ${an(w)}` : `It doesn’t move: a ${MINE} or the flag`, 3200); }
+  if (kind === 'missile') { await strike(kit, m, side, VEHICLE[p.rank]); if (gone()) return; stage.scene.remove(m); men.delete(s); if (front) front.salute(side); news = `${S} destroyed ${an(TITLE[p.rank].toLowerCase())} at ${name(s)} with ${WEAPONS(kind)}.`; toast(`${TITLE[p.rank]} destroyed`, 2400); }
+  if (kind === 'smoke') { await smokeScreen(kit, near.map(at), () => { if (gone()) return; for (const q of near) { stage.scene.remove(men.get(q)); men.delete(q); put(q); } }); if (gone()) return; news = `${S} hid somebody in the smoke.`; if (side === me) toast('Hidden again', 1800); }
+  say(news); after1(id, 1.1);
+}
+// The weather counts in this game: mist hides who moves, and after rain the ground is mud. It is fixed when a turn begins.
+function skyNow() {
+  if (!game.kit || phase !== 'play') return; const on = weather.on.weather, was = game.sky, mist = on && weather.now.mist > (was.mist ? .5 : .65), mud = on && weather.wet > (was.mud ? .4 : .55); if (mist === was.mist && mud === was.mud) return; game.sky = { mud, mist }; if (mist && !was.mist) toast('Mist: nobody sees who moves', 3000); else if (mud && !was.mud) toast(MUDTEXT(), 3000);
+}
+const MUDTEXT = () => `Mud: ${WW2 ? 'tanks and jeeps' : 'colonels and majors'} rest every other turn`;
 function tell(e, side) {
   const A = TITLE[e.rank].toLowerCase(), D = TITLE[e.foe].toLowerCase(), S = SIDE[side];
   if (e.foe === FLAG) return `${S} took the flag!`; if (e.foe === BOMB) return e.result > 0 ? `${S} cleared a ${MINE} at ${name(e.to)}.` : `${S} lost a ${A} to a ${MINE} at ${name(e.to)}.`;
-  const an = w => (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w; return e.result > 0 ? `${S}’s ${A} beat ${an(D)} at ${name(e.to)}.`.replace('French’s', 'French').replace('British’s', 'British').replace(/(Allies|Germans)’s/, '$1’') : e.result < 0 ? `${S} attacked with ${an(A)} and lost to ${an(D)} at ${name(e.to)}.` : `Both sides lost ${an(A)} at ${name(e.to)}.`;
+  return e.result > 0 ? `${S}’s ${A} beat ${an(D)} at ${name(e.to)}.`.replace('French’s', 'French').replace('British’s', 'British').replace(/(Allies|Germans)’s/, '$1’') : e.result < 0 ? `${S} attacked with ${an(A)} and lost to ${an(D)} at ${name(e.to)}.` : `Both sides lost ${an(A)} at ${name(e.to)}.`;
 }
 function endClose() { fighters = []; body.classList.remove('near'); $('versus').classList.remove('on'); stage.rush = 1; home(); }
 function versus(e, side) { // the French always stand on the left
@@ -93,11 +134,13 @@ function verdict(e, side) { const f = $('versus').querySelectorAll('figure'), i 
 
 async function computer() {
   if (phase !== 'play' || game.winner !== null || cfg.mode !== 'ai' || game.turn === cfg.human) return; const id = turnId; hud();
-  const [m] = await Promise.all([ai.ask(cfg.level), stage.wait(.45)]); if (id === turnId && phase === 'play' && m) play(m.from, m.to);
+  const [m] = await Promise.all([ai.ask(cfg.level), stage.wait(.45)]); if (id === turnId && phase === 'play' && m && !(m.use ? game.targets(m.use).includes(m.at) : game.movesFrom(m.from).includes(m.to))) return computer(); // the ground changed while it was thinking
+  if (id === turnId && phase === 'play' && m) m.use ? fire(m.use, m.at, m.to) : play(m.from, m.to);
 }
 async function askHint() {
   if (!mine() || phase !== 'play') return; const id = turnId; $('hint').disabled = true; $('status').textContent = 'Asking the staff officers…'; const m = await ai.ask('hard'); $('hint').disabled = false; if (id !== turnId || !mine() || !m) return;
-  clearSel(); hint = [m.from, m.to]; paint(); hud(); toast(`Try the ${TITLE[game.cells[m.from].rank].toLowerCase()}`, 3200); say(`Hint: ${name(m.from)} to ${name(m.to)}`);
+  clearSel(); if (m.use) { hint = m.to === undefined || m.to === m.at ? [m.at] : [m.at, m.to]; paint(); hud(); toast(`Try ${WEAPONS(m.use)} here`, 3200); say(`Hint: use ${WEAPONS(m.use)} at ${name(m.at)}`); return; }
+  hint = [m.from, m.to]; paint(); hud(); toast(`Try the ${TITLE[game.cells[m.from].rank].toLowerCase()}`, 3200); say(`Hint: ${name(m.from)} to ${name(m.to)}`);
 }
 // A bomb came down close by: everybody near it jumps.
 function startle(p, size) { if (phase !== 'play' || busy) return; for (const m of men.values()) { const d = m.position.distanceTo(p); if (d < 6 && !idle.on.has(m) && !(m.userData.hop?.y > 0)) m.userData.hop = { y: .001, v: (1 - d / 6) * 2.3 * size, d: d * .03 }; } }
@@ -143,19 +186,19 @@ async function shuffle() {
 }
 function ready() {
   if (!mine() || phase !== 'setup' || !full()) return; sound.wake(); clearSel(); tray = 0; stage.settle(); const army = game.ranks(me); store.set('army', army); game.place(me, army);
-  if (cfg.mode === 'two') { if (me > 0) curtain(-1, () => setup(-1), true); else curtain(1, () => { show('play'); opening(); startTurn(); }, 2); return; } show('play'); opening(); save(); recloak(); home(); paint(); hud(); computer();
+  if (cfg.mode === 'two') { if (me > 0) curtain(-1, () => setup(-1), true); else curtain(1, () => { show('play'); opening(); startTurn(); }, 2); return; } show('play'); opening(); skyNow(); save(); recloak(); home(); paint(); hud(); computer();
 }
 function opening() { news = ''; if (air) { air.wait = 7 + Math.random() * 4; front.wait = 3.5; } sound.play('begin'); toast('To battle!', 1700); if (!calm) world.parade(true, 1); }
-function startTurn() { me = view = game.turn; recloak(); home(); paint(); hud(); save(); }
+function startTurn() { me = view = game.turn; skyNow(); recloak(); home(); paint(); hud(); save(); }
 // While the device changes hands, everybody is under a cloak.
 function curtain(side, next, stageOf) {
   me = 0; view = side; show('curtain'); after = next; clearSel(); recloak(); paint(); home(); const S = SIDE[side]; $('curPic').src = pics['face' + side]; $('curT').textContent = `Pass to ${S.replace('The', 'the')}`; $('curP').textContent = stageOf === true ? 'Your army is hidden. Now the other side sets out theirs.' : stageOf === 2 ? `Both armies are in place. ${SIDE[1]} move first.` : unnamed(news); $('lift').textContent = `I command ${SIDE[side].replace('The', 'the')}`; $('curtain').hidden = false; $('lift').focus({ preventScroll: true });
 }
 
 // ---------- Picking and dragging ----------
-function clearSel() { if (phase !== 'setup') tray = 0; const m = sel >= 0 && men.get(sel); if (m && !busy) { m.position.copy(at(sel)); m.rotation.set(0, yawOf(m.userData.side), 0); } sel = -1; legal = []; }
+function clearSel() { if (phase !== 'setup') tray = 0; const m = sel >= 0 && men.get(sel); if (m && !busy) { m.position.copy(at(sel)); m.rotation.set(0, yawOf(m.userData.side), 0); } sel = -1; legal = []; aiming = null; smokeAt = -1; }
 function select(s) {
-  const p = game.cells[s]; clearSel(); hint = null; if (phase === 'setup') legal = homeSquares(me).filter(q => q !== s); else { legal = game.movesFrom(s); if (!legal.length) { sound.play('no'); toast(p.rank === BOMB ? `A ${MINE} stays where it is` : p.rank === FLAG ? 'The flag stays where it is' : 'Nowhere to go from here'); paint(); hud(); return; } }
+  const p = game.cells[s]; clearSel(); hint = null; if (phase === 'setup') legal = homeSquares(me).filter(q => q !== s); else { legal = game.movesFrom(s); if (!legal.length) { sound.play('no'); toast(p.rank === BOMB ? `A ${MINE} stays where it is` : p.rank === FLAG ? 'The flag stays where it is' : game.bogged(s) ? 'Stuck in the mud: it can go next turn' : 'Nowhere to go from here'); paint(); hud(); return; } }
   sel = s; tray = 0; idle.stop(men.get(s)); sound.play(p.rank === COLONEL ? 'gallop' : VEHICLE[p.rank] || 'pick'); say(`${rankName(p.side, p.rank)}, picked up at ${name(s)}`); paint(); hud();
 }
 function act(to) { if (!legal.includes(to)) return false; const from = sel; if (phase === 'setup') swap(from, to); else play(from, to); return true; }
@@ -163,18 +206,18 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE
 function aim(x, y) { ndc.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); ray.setFromCamera(ndc, stage.camera); }
 function pick(x, y) { // a piece under the pointer wins over the square behind it
   aim(x, y); let best = -1, near = Infinity; for (const [s, m] of men) { const h = TALL[m.userData.shows] * .92; cyl.scale.set(1, h, 1); cyl.position.copy(at(s)).setY(h / 2); cyl.updateMatrixWorld(); const r = ray.intersectObject(cyl)[0]; if (r && r.distance < near) { near = r.distance; best = s; } }
-  const flat = ray.ray.intersectPlane(ground, hit) ? squareAt(hit.x, hit.z) : -1; if (phase === 'setup' && (tray || sel >= 0) && zone(flat) && !game.cells[flat]) return flat; if (sel >= 0 && phase === 'play') { if (legal.includes(best)) return best; if (legal.includes(flat) && (best < 0 || best === sel || game.cells[best].side !== me)) return flat; if (best === sel) return flat === sel || flat < 0 ? sel : best; } return best >= 0 ? best : flat;
+  const flat = ray.ray.intersectPlane(ground, hit) ? squareAt(hit.x, hit.z) : -1; if (aiming) { const l = spots(); return l.includes(best) ? best : l.includes(flat) ? flat : best >= 0 ? best : flat; } if (phase === 'setup' && (tray || sel >= 0) && zone(flat) && !game.cells[flat]) return flat; if (sel >= 0 && phase === 'play') { if (legal.includes(best)) return best; if (legal.includes(flat) && (best < 0 || best === sel || game.cells[best].side !== me)) return flat; if (best === sel) return flat === sel || flat < 0 ? sel : best; } return best >= 0 ? best : flat;
 }
 let drag = null, pinch = 0; const touches = new Map(), ours = s => s >= 0 && game.cells[s]?.side === me;
 function wire(c) {
   c.addEventListener('pointerdown', e => {
     sound.wake(); touches.set(e.pointerId, e); try { c.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ } if (cursor >= 0) { cursor = -1; paint(); } if (body.classList.contains('near')) { stage.rush = 3.2; return; }
     if (touches.size === 2) { dropBack(); drag = null; const [a, b] = [...touches.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); return; } if (phase === 'menu' || phase === 'curtain' || touches.size > 2) return;
-    const s = mine() && e.button === 0 ? pick(e.clientX, e.clientY) : -1, own = ours(s); drag = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, s, was: sel, piece: own && !(phase === 'setup' && sel >= 0 && sel !== s), moved: false }; if (drag.piece && sel !== s) select(s);
+    const s = mine() && e.button === 0 ? pick(e.clientX, e.clientY) : -1, own = ours(s) && !aiming; drag = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, s, was: sel, piece: own && !(phase === 'setup' && sel >= 0 && sel !== s), moved: false }; if (drag.piece && sel !== s) select(s);
   });
   c.addEventListener('pointermove', e => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, e); if (touches.size === 2) { const [a, b] = [...touches.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) zoom(pinch / d); pinch = d; return; }
-    if (!drag) { if (e.pointerType === 'mouse') { const s = mine() ? pick(e.clientX, e.clientY) : -1, h = s >= 0 && (ours(s) || legal.includes(s) || game.cells[s]) ? s : -1; if (h !== hover) { hover = h; c.style.cursor = ours(h) || legal.includes(h) ? 'pointer' : ''; paint(); hud(); } } return; }
+    if (!drag) { if (e.pointerType === 'mouse') { const s = mine() ? pick(e.clientX, e.clientY) : -1, h = s >= 0 && (ours(s) || legal.includes(s) || game.cells[s]) ? s : -1, go = aiming ? spots().includes(h) : ours(h) || legal.includes(h); if (h !== hover) { hover = h; c.style.cursor = go ? 'pointer' : ''; paint(); hud(); } } return; }
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > (e.pointerType === 'mouse' ? 5 : 10)) drag.moved = true; if (!drag.moved) return;
     if (drag.piece && mine() && sel === drag.s) { aim(e.clientX, e.clientY); const m = men.get(sel); if (!m || !ray.ray.intersectPlane(ground, hit)) return; m.position.set(THREE.MathUtils.clamp(hit.x, -5.4, 5.4), .32, THREE.MathUtils.clamp(hit.z, -5.4, 5.4)); const s = squareAt(hit.x, hit.z), h = legal.includes(s) ? s : -1; if (h !== hover) { hover = h; paint(); } }
     else if (!drag.piece) { stage.drift = false; stage.goal.az -= (e.clientX - drag.lx) * .006; stage.goal.el = THREE.MathUtils.clamp(stage.goal.el + (e.clientY - drag.ly) * .25, 9, 84); if (calm) stage.at.az = stage.goal.az; } drag.lx = e.clientX; drag.ly = e.clientY;
@@ -182,7 +225,7 @@ function wire(c) {
   const up = e => {
     touches.delete(e.pointerId); if (touches.size < 2) pinch = 0; const d = drag; drag = null; if (!d) return; if (e.type === 'pointercancel') return dropBack(); if (!mine()) return;
     if (d.piece && d.moved && sel === d.s) { const s = squareAt(hit.x, hit.z); hover = -1; if (legal.includes(s)) { men.get(sel).position.y = .1; act(s); } else { if (phase === 'setup' && overTray(e)) { takeBack(sel); return; } if (s !== sel) sound.play('no'); dropBack(); clearSel(); paint(); hud(); } return; }
-    if (d.moved) return; if (phase === 'setup' && sel < 0 && place(d.s)) return; if (d.s >= 0 && !d.piece && sel >= 0) { if (!act(d.s)) { clearSel(); paint(); hud(); } } else if (d.piece && d.was === d.s) { clearSel(); paint(); hud(); } else if (d.s < 0) { clearSel(); paint(); hud(); }
+    if (d.moved) return; if (aiming) { aimAt(d.s); return; } if (phase === 'setup' && sel < 0 && place(d.s)) return; if (d.s >= 0 && !d.piece && sel >= 0) { if (!act(d.s)) { clearSel(); paint(); hud(); } } else if (d.piece && d.was === d.s) { clearSel(); paint(); hud(); } else if (d.s < 0) { clearSel(); paint(); hud(); }
   };
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('contextmenu', e => e.preventDefault());
   c.addEventListener('wheel', e => { if (phase === 'menu' || body.classList.contains('near')) return; e.preventDefault(); zoom(Math.exp(e.deltaY * .0012)); }, { passive: false });
@@ -191,8 +234,8 @@ function wire(c) {
     if (body.classList.contains('near') && (e.key === 'Enter' || e.key === ' ')) { stage.rush = 3.2; e.preventDefault(); return; }
     if (step && (phase === 'play' || phase === 'setup')) {
       e.preventDefault(); if (cursor < 0) cursor = sel >= 0 ? sel : view > 0 ? 34 : 65; else { const f = file(cursor) + step[0] * view, r = row(cursor) + step[1] * view; if (f >= 0 && f < 10 && r >= 0 && r < 10) cursor = r * 10 + f; }
-      const p = game.cells[cursor], k = p && shown(p); say(name(cursor) + (isLake(cursor) ? ', pond' : !p ? ', empty' : k ? `, ${SIDE[p.side]}: ${TITLE[k]}${k < BOMB ? ' ' + k : ''}` : `, ${SIDE[p.side]}: unknown${p.moved ? ', has moved' : ''}`) + (legal.includes(cursor) ? phase === 'setup' ? ', can swap' : p ? ', can attack' : ', can move here' : '')); paint(); hud();
-    } else if ((e.key === 'Enter' || e.key === ' ') && cursor >= 0 && mine()) { e.preventDefault(); sound.wake(); if (phase === 'setup' && place(cursor)) return; if (sel >= 0 && legal.includes(cursor)) act(cursor); else if (sel === cursor) { clearSel(); paint(); hud(); } else if (ours(cursor)) select(cursor); }
+      const p = game.cells[cursor], k = p && shown(p); say(name(cursor) + (isLake(cursor) ? ', pond' : !p ? ', empty' : k ? `, ${SIDE[p.side]}: ${TITLE[k]}${k < BOMB ? ' ' + k : ''}` : `, ${SIDE[p.side]}: unknown${p.still ? ', does not move' : p.moved ? ', has moved' : ''}`) + (spots().includes(cursor) ? ', can be chosen' : '') + (legal.includes(cursor) ? phase === 'setup' ? ', can swap' : p ? ', can attack' : ', can move here' : '')); paint(); hud();
+    } else if ((e.key === 'Enter' || e.key === ' ') && cursor >= 0 && mine()) { e.preventDefault(); sound.wake(); if (aiming) { aimAt(cursor); return; } if (phase === 'setup' && place(cursor)) return; if (sel >= 0 && legal.includes(cursor)) act(cursor); else if (sel === cursor) { clearSel(); paint(); hud(); } else if (ours(cursor)) select(cursor); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && phase === 'setup' && mine() && ours(cursor)) { e.preventDefault(); clearSel(); takeBack(cursor); }
     else if (e.key === 'Escape') { tray = 0; clearSel(); cursor = -1; paint(); hud(); }
   });
@@ -205,8 +248,8 @@ function home(o) { stage.look(view > 0 ? 0 : Math.PI, portrait() ? 66 : 57, o); 
 
 // ---------- What the page shows ----------
 function paint() {
-  const last = game.log[game.log.length - 1]; marks.set('last', last && phase !== 'setup' ? [last.from, last.to] : []); marks.set('sel', sel >= 0 ? [sel] : []); marks.set('hint', hint || []); marks.set('hover', cursor >= 0 ? [cursor] : hover >= 0 && (sel < 0 || legal.includes(hover)) ? [hover] : []);
-  if (phase === 'play') marks.targets(legal.filter(s => !game.cells[s]), legal.filter(s => game.cells[s])); else marks.targets(phase === 'setup' && (tray || sel >= 0) ? homeSquares(me).filter(s => !game.cells[s]) : [], []);
+  const last = game.log[game.log.length - 1]; marks.set('last', !last || phase === 'setup' || (last.veiled && last.side !== me) ? [] : last.act ? [last.at] : [last.from, last.to]); marks.set('sel', sel >= 0 ? [sel] : smokeAt >= 0 ? [smokeAt] : []); marks.set('hint', hint || []); marks.set('hover', cursor >= 0 ? [cursor] : hover >= 0 && (sel < 0 || legal.includes(hover)) ? [hover] : []);
+  if (aiming) marks.targets([], spots().filter(s => s !== smokeAt)); else if (phase === 'play') marks.targets(legal.filter(s => !game.cells[s]), legal.filter(s => game.cells[s])); else marks.targets(phase === 'setup' && (tray || sel >= 0) ? homeSquares(me).filter(s => !game.cells[s]) : [], []);
 }
 // The squares carry no names, so what is written on the screen leaves them out; the spoken text for screen readers keeps them.
 const unnamed = s => s.replace(/ (at|from|to) [a-j]\d+\b/g, '');
@@ -215,40 +258,50 @@ const say = s => { $('live').textContent = s; };
 const plural = (r, n) => n === 1 ? TITLE[r] : TITLE[r] === 'Spy' ? 'Spies' : TITLE[r] + 's';
 function hud() {
   for (const [id, side] of [['tagTop', -view], ['tagBot', view]]) {
-    const el = $(id); el.dataset.team = side > 0 ? 'one' : 'two'; el.classList.toggle('turn', phase === 'setup' ? side === me : game.winner === null && game.turn === side); el.querySelector('.face').src = pics['face' + side]; el.querySelector('.nm').textContent = SIDE[side]; el.querySelector('.who').textContent = cfg.mode === 'two' ? '' : side === cfg.human ? 'You' : 'Computer, ' + LEVEL[cfg.level];
+    const el = $(id); el.dataset.team = side > 0 ? 'one' : 'two'; el.classList.toggle('turn', phase === 'setup' ? side === me : game.winner === null && game.turn === side); el.querySelector('.face').src = pics['face' + side]; el.querySelector('.nm').textContent = SIDE[side]; el.querySelector('.who').innerHTML = cfg.mode === 'two' ? '' : side === cfg.human ? 'You' : '<i class="w">Computer, </i>' + LEVEL[cfg.level];
     el.querySelector('.left').replaceChildren(...ORDER.map(r => { const n = COUNT[r] - game.lost[side].filter(x => x === r).length, s = document.createElement('span'); s.className = n ? '' : 'out'; s.title = `${plural(r, COUNT[r])}: ${n} of ${COUNT[r]} left`; s.innerHTML = `<img src="${badgeURL(side, r)}" alt="${plural(r, COUNT[r])}">${n}`; return s; }));
   }
-  const q = sel >= 0 ? sel : hover >= 0 ? hover : -1, p = q >= 0 && game.cells[q], k = p && shown(p); $('status').textContent = phase === 'over' ? 'The battle is over' : phase === 'setup' ? (sel >= 0 ? `${rankName(me, game.cells[sel].rank)}. Tap where he should stand` : tray ? `${rankName(me, tray)}: ${left(tray)} to place` : k && p.side === me ? rankName(me, k) : full() ? 'Tap two pieces to swap them' : 'Pick a piece, then tap your squares') : cfg.mode === 'ai' && game.turn !== cfg.human ? `${SIDE[game.turn]} are thinking…` : p && !busy ? (k ? rankName(p.side, k) : p.moved ? 'Unknown, but it has moved' : 'Unknown, and it has not moved yet') : cfg.mode === 'two' ? `${SIDE[game.turn]} to move` : 'Your move';
-  $('hint').disabled = !mine(); if (phase === 'setup') { trayRows(); const all = full(), some = ORDER.some(r => placed(r)); $('ready').disabled = !mine() || !all; $('shuffle').disabled = !mine(); $('clear').disabled = !mine() || !some; $('fillName').textContent = all ? 'Shuffle' : some ? 'Fill rest' : 'Fill'; const last = store.get('army'); $('lastArmy').hidden = !(Array.isArray(last) && complete(last)); }
+  const q = sel >= 0 ? sel : hover >= 0 ? hover : -1, p = q >= 0 && game.cells[q], k = p && shown(p); $('status').textContent = phase === 'over' ? 'The battle is over' : phase === 'setup' ? (sel >= 0 ? `${rankName(me, game.cells[sel].rank)}. Tap where he should stand` : tray ? `${rankName(me, tray)}: ${left(tray)} to place` : k && p.side === me ? rankName(me, k) : full() ? 'Tap two pieces to swap them' : 'Pick a piece, then tap your squares') : cfg.mode === 'ai' && game.turn !== cfg.human ? `${SIDE[game.turn]} are thinking…` : aiming ? aimText() : p && !busy ? (k ? rankName(p.side, k) : p.still ? `Doesn’t move: a ${MINE} or the flag` : p.moved ? 'Unknown, but it has moved' : 'Unknown, and it has not moved yet') : cfg.mode === 'two' ? `${SIDE[game.turn]} to move` : 'Your move';
+  if (game.kit) kitHud(); $('hint').disabled = !mine(); if (phase === 'setup') { trayRows(); const all = full(), some = ORDER.some(r => placed(r)); $('ready').disabled = !mine() || !all; $('shuffle').disabled = !mine(); $('clear').disabled = !mine() || !some; $('fillName').textContent = all ? 'Shuffle' : some ? 'Fill rest' : 'Fill'; const last = store.get('army'); $('lastArmy').hidden = !(Array.isArray(last) && complete(last)); }
 }
-function show(p) { phase = p; body.dataset.phase = p; $('menu').hidden = p !== 'menu'; $('hud').hidden = p === 'menu'; $('over').hidden = $('curtain').hidden = true; }
+function kitHud() {
+  for (const [id, side] of [['tagTop', -view], ['tagBot', view]]) { const el = $(id).querySelector('.arms'), k = KIT.map(w => game.kit[side][w]).join(''); if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = KIT.map(w => `<svg viewBox="0 0 24 24" role="img" class="${game.kit[side][w] ? '' : 'out'}" aria-label="${WEAPON[w]}, ${game.kit[side][w] ? 'ready' : 'used'}"><title>${WEAPON[w]}, ${game.kit[side][w] ? 'ready' : 'used'}</title>${ICON[w]}</svg>`).join(''); } }
+  const own = cfg.mode === 'two' ? game.turn : cfg.human; for (const b of $('kit').children) { const w = b.dataset.kit; if (!w) { b.hidden = !game.sky[b.dataset.sky]; continue; } const left = game.kit[own][w]; b.disabled = !left || !mine(); b.classList.toggle('used', !left); b.setAttribute('aria-pressed', aiming === w); b.setAttribute('aria-label', `${WEAPON[w]}, ${left ? 'one use' : 'used'}`); }
+}
+function show(p) { phase = p; body.dataset.phase = p; if (game.kit && (p === 'play' || p === 'curtain' || p === 'over')) body.dataset.kit = 1; else delete body.dataset.kit; $('menu').hidden = p !== 'menu'; $('hud').hidden = p === 'menu'; $('over').hidden = $('curtain').hidden = true; }
 function parade() { game = new Game().place(1, arrange()).place(-1, arrange()); } // for the start screen
 function toMenu() {
   turnId++; busy = false; fighters = []; clearSel(); hint = null; hover = cursor = -1; body.classList.remove('near'); $('versus').classList.remove('on'); $('toast').classList.remove('on'); stage.rush = 1; show('menu'); me = 0; const s = store.get('game'); $('resume').hidden = !s?.game; parade(); sync(); paint(); menuView(); $('start').focus({ preventScroll: true });
 }
 const menuView = () => stage.cinema(stage.at.az, { dist: 12.6, el: 8, y: 2.25 });
 function begin(c, saved) {
-  turnId++; busy = false; fighters = []; body.classList.remove('near'); $('versus').classList.remove('on'); hint = null; cursor = hover = sel = -1; legal = []; cfg = c; news = ''; stage.rush = 1; let to = 'setup'; if (saved) { game = Game.load(saved.game); to = saved.phase; } else { parade(); for (const s of cfg.mode === 'two' ? [...homeSquares(1), ...homeSquares(-1)] : homeSquares(cfg.human)) game.cells[s] = null; }
+  turnId++; busy = false; fighters = []; body.classList.remove('near'); $('versus').classList.remove('on'); hint = null; cursor = hover = sel = -1; legal = []; cfg = c; news = ''; stage.rush = 1; let to = 'setup'; if (saved) { game = Game.load(saved.game); to = saved.phase; } else { parade(); if (c.kit) game.arm(); for (const s of cfg.mode === 'two' ? [...homeSquares(1), ...homeSquares(-1)] : homeSquares(cfg.human)) game.cells[s] = null; }
   if (to === 'setup') { me = view = saved?.me || (cfg.mode === 'two' ? 1 : cfg.human); phase = 'setup'; sync(); setup(me); save(); if (!saved) toast('Place your army', 1900); }
-  else if (cfg.mode === 'two') { phase = 'curtain'; me = 0; sync(); curtain(game.turn, () => { show('play'); startTurn(); }, game.log.length ? 0 : 2); } else { me = view = cfg.human; phase = 'play'; sync(); show('play'); home(); paint(); hud(); computer(); }
+  else if (cfg.mode === 'two') { phase = 'curtain'; me = 0; sync(); curtain(game.turn, () => { show('play'); startTurn(); }, game.log.length ? 0 : 2); } else { me = view = cfg.human; phase = 'play'; sync(); show('play'); skyNow(); home(); paint(); hud(); computer(); }
   if (phase !== 'curtain') $('board').focus({ preventScroll: true });
 }
 function castRows() {
   const NOTE = { [MARSHAL]: 'Beats everyone. Only a spy who strikes first, or a mine, can stop him.', [GENERAL]: 'Second only to the marshal.', [COLONEL]: WW2 ? 'Commands from the hatch of a tank.' : 'Heavy cavalry.', [MAJOR]: 'Beats every company officer.', [CAPTAIN]: 'Good for finding out who is who.', [LIEUTENANT]: WW2 ? 'Beats sergeants, engineers and scouts.' : 'Beats sergeants, sappers and skirmishers.', [SERGEANT]: WW2 ? 'Beats engineers and scouts.' : 'Beats sappers and skirmishers.', [MINER]: `The only one who can clear a ${MINE}.`, [SCOUT]: WW2 ? 'Drives any distance in a straight line, and may attack at the end of it. That gives him away.' : 'Runs any distance in a straight line, and may attack at the end of it. Running gives him away.', [SPY]: 'Beats the marshal, but only when attacking. Loses to everyone else.', [BOMB]: 'Never moves. Blows up anyone who attacks it, except ' + (WW2 ? 'an engineer.' : 'a sapper.'), [FLAG]: 'Never moves. Lose it and you lose the game.' };
+  const heavies = WW2 ? 'tank or jeep' : 'colonel or major'; $('armRows').innerHTML = [['radar', `Shows you one hidden enemy for the rest of the game. For a ${MINE} or the flag it only says that it doesn’t move, not which of the two it is.`], ['missile', `Destroys a ${heavies} anywhere on the field, if you already know who it is.`], ['smoke', 'Hides one of your men the enemy knows, marked with an eye. In the smoke he may change places with a hidden man next to him.']].map(([w, t]) => `<li><svg viewBox="0 0 24 24">${ICON[w]}</svg><div><b>${WEAPON[w]}</b><p>${t}</p></div></li>`).join('');
+  $('skyText').textContent = `With live weather on, it counts in this game. In the mist nobody sees who moves: no boot is left behind, and a running scout stays hidden. After heavy rain the ground is mud: a ${heavies} that has just moved rests for a turn, and scouts get no further than three squares.` + (WW2 ? ' And whoever moves inside the ring of an enemy laser, or at night in the enemy’s searchlight, is recognised.' : '');
   $('castRows').innerHTML = ORDER.map(r => `<li><img class="rk" src="${badgeURL(1, r)}" alt="${r < BOMB ? r : ''}"><img class="pic" src="${pics[20 + r]}" alt=""><img class="pic" src="${pics[-20 + r]}" alt=""><div><b>${TITLE[r]}</b><em>${COUNT[r]} in each army</em><p>${NOTE[r]}</p></div></li>`).join('');
 }
 function ui() {
-  const form = $('form'), v = k => new FormData(form).get(k), last = store.get('cfg'); if (last) for (const k of ['mode', 'level', 'side']) { const el = form.querySelector(`[name=${k}][value="${last[k]}"]`); if (el) el.checked = true; }
-  const flip = () => { for (const f of form.querySelectorAll('[data-ai]')) f.hidden = v('mode') !== 'ai'; }; form.onchange = flip; flip(); let musicOn = store.get('music') === true; sound.on = store.get('sound') !== false; closeUps = store.get('near') !== false; faces = store.get('faces') !== false; rough = store.get('ground') !== false; discs = store.get('discs') === true; raids = store.get('raids') !== false; const wake = () => { sound.wake(); if (musicOn) sound.setMusic(true); };
-  form.onsubmit = e => { e.preventDefault(); wake(); store.set('cfg', { mode: v('mode'), level: v('level'), side: v('side') }); begin({ mode: v('mode'), level: v('level'), human: v('side') === 'uk' ? -1 : v('side') === 'any' ? (Math.random() < .5 ? 1 : -1) : 1 }); };
+  const form = $('form'), v = k => new FormData(form).get(k), last = store.get('cfg'); if (last) for (const k of ['mode', 'level', 'side', 'rules']) { const el = form.querySelector(`[name=${k}][value="${last[k]}"]`); if (el) el.checked = true; }
+  const flip = () => { for (const f of form.querySelectorAll('[data-ai]')) f.hidden = v('mode') !== 'ai'; }; form.onchange = flip; flip(); sound.on = store.get('sound') !== false; let musicOn = WW2 ? store.get('songs') ?? sound.on : store.get('music') === true; closeUps = store.get('near') === true; faces = store.get('faces') !== false; rough = store.get('ground') !== false; discs = store.get('discs') === true; raids = store.get('raids') !== false; if (WW2) sound.music = musicOn; const wake = () => { sound.wake(); if (musicOn && !WW2) sound.setMusic(true); };
+  form.onsubmit = e => { e.preventDefault(); wake(); store.set('cfg', { mode: v('mode'), level: v('level'), side: v('side'), rules: v('rules') }); begin({ mode: v('mode'), level: v('level'), kit: v('rules') === 'special', human: v('side') === 'uk' ? -1 : v('side') === 'any' ? (Math.random() < .5 ? 1 : -1) : 1 }); };
   $('resume').onclick = () => { wake(); const s = store.get('game'); try { begin(s.cfg, s); } catch { store.set('game', null); toMenu(); } };
   const lamps = () => { $('sound').setAttribute('aria-pressed', sound.on); $('music').setAttribute('aria-pressed', musicOn); }; lamps();
-  $('sound').onclick = () => { sound.wake(); sound.on = !sound.on; store.set('sound', sound.on); lamps(); sound.play('pick'); }; $('music').onclick = () => { sound.wake(); musicOn = !musicOn; store.set('music', musicOn); sound.setMusic(musicOn); lamps(); };
+  $('sound').onclick = () => { sound.wake(); sound.on = !sound.on; store.set('sound', sound.on); if (WW2 && store.get('songs') == null) { musicOn = sound.on; sound.setMusic(musicOn); } lamps(); sound.play('pick'); }; $('music').onclick = () => { sound.wake(); musicOn = !musicOn; store.set(WW2 ? 'songs' : 'music', musicOn); sound.setMusic(musicOn, .2); lamps(); };
+  if (WW2) sound.songs.heard = s => { const el = $('tune'); el.classList.toggle('on', !!s); if (!s) return; el.dataset.side = s.side; el.innerHTML = `<b>${s.name}</b><span>${s.side > 0 ? 'American' : 'German'} band</span>`; clearTimeout(el.t); el.t = setTimeout(() => el.classList.remove('on'), 6000); };
   { // how the field looks: every choice shows at once
     const V = $('view'), B = $('viewBtn'), open = on => { V.hidden = !on; B.setAttribute('aria-expanded', on); }; for (const [k, v] of Object.entries({ ground: rough, discs, faces, near: closeUps, raids, era: WW2 })) V.elements[k].value = v ? '1' : '0'; scenery(); B.onclick = () => open(V.hidden); V.onsubmit = e => e.preventDefault();
+    for (const el of document.querySelectorAll('[data-live]')) { const k = el.dataset.live, twins = document.querySelectorAll(`[data-live=${k}]`); el.checked = store.get('live-' + k) ?? !calm; weather.set(k, el.checked); el.onchange = e => { e.stopPropagation(); for (const q of twins) q.checked = el.checked; store.set('live-' + k, el.checked); weather.set(k, el.checked, true); sound.play('pick'); if (k === 'weather' && !el.checked && mine() && phase === 'play') { clearSel(); skyNow(); paint(); hud(); } }; }
     V.onchange = e => { const k = e.target.name, v = e.target.value === '1'; if (k === 'ground') rough = v; else if (k === 'discs') discs = v; else if (k === 'faces') faces = v; else if (k === 'raids') raids = v; else if (k === 'era') { store.set('era', v ? 1944 : 1815); store.set('reopen', true); location.reload(); return; } else closeUps = v; store.set(k, v); sound.play('pick'); if (k === 'ground' || k === 'discs') scenery(k === 'discs'); };
     addEventListener('pointerdown', e => { if (!V.hidden && !V.contains(e.target) && !B.contains(e.target)) open(false); }, true); addEventListener('keydown', e => { if (e.key === 'Escape' && !V.hidden) { open(false); B.focus(); e.stopPropagation(); } }, true);
   }
+  $('kit').innerHTML = KIT.map(w => `<button type="button" data-kit="${w}"><svg viewBox="0 0 24 24">${ICON[w]}</svg><span>${WEAPON[w]}</span></button>`).join('') + ['mist', 'mud'].map(w => `<button type="button" class="sky" data-sky="${w}" hidden><svg viewBox="0 0 24 24">${ICON[w]}</svg><span>${w === 'mud' ? 'Mud' : 'Mist'}</span></button>`).join('');
+  $('kit').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.kit) arm(b.dataset.kit); else toast(b.dataset.sky === 'mud' ? MUDTEXT() : 'Mist: nobody sees who moves', 3400); };
   $('clear').onclick = clearArmy; $('lastArmy').onclick = () => { const a = store.get('army'); if (!mine() || !complete(a || [])) return; clearArmy(); fill(a); };
   { // pick a kind in the tray by tapping, or drag it straight onto the field
     let held = null; const T = $('trayRows'), ghost = $('ghost'), end = () => { held = null; ghost.hidden = true; if (hover >= 0) { hover = -1; paint(); } };
@@ -262,30 +315,30 @@ function ui() {
 }
 
 // The page is written for 1944; for 1815 a few words change.
-function words() { body.dataset.era = WW2 ? 1944 : 1815; if (WW2) return; $('loading').innerHTML = '<p>The sun is coming up over Waterloo…</p>'; const L = document.querySelectorAll('[name=side] + span'); L[0].textContent = 'The French, first move'; L[1].textContent = 'The British'; }
+function words() { body.dataset.era = WW2 ? 1944 : 1815; if (WW2) return; $('loading').innerHTML = '<p>The sun is coming up over Waterloo…</p>'; const L = document.querySelectorAll('[name=side] + span'); L[0].firstChild.data = 'The French, first'; L[1].textContent = 'The British'; }
 words();
 async function main() {
   await Promise.all(['700 40px "Bodoni Moda Variable"', '400 16px "Libre Caslon Text"', '700 16px "Libre Caslon Text"'].map(f => document.fonts.load(f))).catch(() => {});
   try { stage = new Stage($('board'), calm); } catch { $('loading').innerHTML = '<p>This game needs WebGL, and this browser has it switched off. Turn on hardware acceleration in the browser settings, then reload.</p>'; return; }
-  pics = portraits(224); world = new World(calm); table = makeBoard(world); stage.scene.add(world.scene, table); stage.scene.fog = world.fog; world.boom = k => { if (phase !== 'menu') sound.play(k); }; marks = new Markers(stage.scene); shade = new ContactShadows(stage.scene); badges = new Badges(stage.scene); idle = new Idle(world, stage, sound); if (WW2) { const c = { stage, world, sound: { play: (k, ...a) => { if (phase !== 'menu') sound.play(k, ...a); } }, table, height: (x, z) => rough ? heightAt(x, z) : Math.max(Math.abs(x), Math.abs(z)) < 6.3 ? -.08 : groundAt(x, z), hit: startle }; air = new Air(c); front = new Front({ ...c, air }); front.seat(); } ai.init(); castRows();
+  pics = portraits(224); world = new World(calm); table = makeBoard(world); stage.scene.add(world.scene, table); stage.scene.fog = world.fog; world.boom = k => { if (phase !== 'menu') sound.play(k); }; weather = new Weather({ stage, world, table, sound, calm }); marks = new Markers(stage.scene); shade = new ContactShadows(stage.scene); badges = new Badges(stage.scene); idle = new Idle(world, stage, sound); if (WW2) { const c = { stage, world, sound: { play: (k, ...a) => { if (phase !== 'menu') sound.play(k, ...a); } }, table, height: (x, z) => rough ? heightAt(x, z) : Math.max(Math.abs(x), Math.abs(z)) < 6.3 ? -.08 : groundAt(x, z), hit: startle }; air = new Air(c); front = new Front({ ...c, air }); front.seat(); stage.head = 1.75; posts = new Outposts({ ...c, prey: huntable, shout: alarm }); for (const w of posts.towers) air.keep.push(w.g.position.clone().setY(0)); } ai.init(); castRows();
   const eye = new THREE.Vector3(), line = new THREE.Vector3(), off = new THREE.Vector3(); function clearView(dt) {
     if (fighters.length) { eye.copy(stage.camera.position); line.copy(fighters[0].position).lerp(fighters[1].position, .5).setY(.5); line.sub(eye); }
     for (const m of men.values()) { let want = 1; if (fighters.length && !fighters.includes(m)) { off.copy(m.position).setY(.5).sub(eye); const t = off.dot(line) / line.lengthSq(); if (t < .93 && off.addScaledVector(line, -Math.max(0, t)).length() < .55 + .55 * t) want = 0; } const k = m.userData.duck ?? 1, n = m.userData.duck = k + Math.sign(want - k) * Math.min(Math.abs(want - k), dt * 5); if (k !== n || n < 1) { m.scale.setScalar(Math.max(.001, n)); m.visible = n > .02; } }
   }
   let wait = 16, duck = 9; stage.onFrame.push(dt => {
-    world.update(dt); world.px(innerHeight * stage.ratio / (2 * Math.tan(17 * Math.PI / 180))); restand(); marks.group.visible = (phase === 'play' || phase === 'curtain' || phase === 'setup') && !body.classList.contains('near'); const now = world.t, resting = !busy && !calm && phase !== 'over'; if (!calm) { table.userData.live(now); blow(now); }
+    world.update(dt); weather.update(dt, { quiet: phase === 'menu' }); world.px(innerHeight * stage.ratio / (2 * Math.tan(17 * Math.PI / 180))); restand(); marks.group.visible = (phase === 'play' || phase === 'curtain' || phase === 'setup') && !body.classList.contains('near'); const now = world.t, resting = !busy && !calm && phase !== 'over'; if (!calm) { table.userData.live(now); blow(now); }
     if (!resting) for (const m of men.values()) { if (calm && !busy) m.rotation.y = yawOf(m.userData.side); m.userData.yaw = m.rotation.y; } else for (const [s, m] of men) { // everyone breathes a little; the piece you pick up is keen to go
       const on = s === sel && !drag?.moved, o = file(s) * 1.7 + row(s) * .9, yaw = m.userData.yaw = ease1(m.userData.yaw, yawOf(m.userData.side), 1 - Math.exp(-dt * 7)); if (on) { m.position.y = .07 + Math.abs(Math.sin(now * 5)) * .12; m.rotation.set(0, yaw + Math.sin(now * 4) * .25, Math.sin(now * 8) * .04); } else if (!idle.on.has(m) && !(s === sel)) m.rotation.set(0, yaw + Math.sin(now * .8 + o) * .04, m.userData.shows ? 0 : Math.sin(now * 1.3 + o) * .018);
     }
     if (resting && sel >= 0 && phase === 'play') for (const s of legal) { const m = men.get(s); if (m) m.rotation.z += Math.sin(now * 38 + s) * .03; }
     if (!calm && phase !== 'over') idle.update(dt, [...men].filter(([s]) => s !== sel).map(q => q[1]), !busy);
-    if (air) { hop(dt); const o = { go: !calm && raids && (phase === 'menu' || phase === 'play') && !body.classList.contains('near'), menu: phase === 'menu', now }; air.update(dt, o); front.update(dt, o); }
-    const list = []; if (phase !== 'menu') for (const [s, m] of men) { const p = game.cells[s]; if (!p) continue; const r = m.userData.shows; if (r) list.push([m, p.side, r]); else if (p.moved) list.push([m, p.side, 'boot']); } badges.update(list, stage.at.az, portrait() ? .38 : .27, !body.classList.contains('near')); clearView(dt); shade.update([...men.values()]);
+    if (air) { hop(dt); const o = { go: !calm && raids && (phase === 'menu' || phase === 'play') && !body.classList.contains('near'), menu: phase === 'menu', now }; air.update(dt, o); front.update(dt, o); const near = body.classList.contains('near'); posts.update(dt, { go: !calm && raids && phase !== 'curtain', night: weather.parts.night, day: weather.parts.day, dawn: weather.parts.dawn, now, near }); if (crier) callOut(near); }
+    const list = []; if (phase !== 'menu') for (const [s, m] of men) { const p = game.cells[s]; if (!p) continue; const r = m.userData.shows; if (r) { if (r < BOMB) list.push([m, p.side, r]); if (game.kit && phase === 'play' && p.side === me && (p.seen || p.still)) list.push([m, p.side, 'eye', 1]); } else if (p.still) list.push([m, p.side, 'still']); else if (p.moved) list.push([m, p.side, 'boot']); } badges.update(list, stage.at.az, portrait() ? .38 : .27, !body.classList.contains('near')); clearView(dt); shade.update([...men.values()]);
     if (!calm && (wait -= dt) < 0) { wait = 34; world.parade(); } if (!calm && phase === 'play' && (duck -= dt) < 0) { duck = 22 + Math.random() * 20; sound.play('quack'); }
   });
-  stage.insets = () => { const box = id => $(id).getBoundingClientRect(), bar = box('bar'), setting = phase === 'setup', tag = box(setting ? 'tray' : 'tagTop'); if (setting && portrait()) return { t: 10, b: innerHeight - tag.top + 4, l: 2, r: 2 }; if (!tag.width) return { t: 10, b: 90, l: 10, r: 10 }; if (portrait()) return { t: tag.bottom + 6, b: innerHeight - box('tagBot').top + 4, l: 2, r: 2 }; const l = tag.right + 8; return { t: 6, b: innerHeight - bar.top - 4, l, r: Math.max(10, Math.min(l * .5, innerWidth * .08)) }; };
+  stage.insets = () => { const box = id => $(id).getBoundingClientRect(), bar = box('bar'), setting = phase === 'setup', tag = box(setting ? 'tray' : 'tagTop'); if (setting && portrait()) return { t: 10, b: innerHeight - tag.top + 4, l: 2, r: 2 }; if (!tag.width) return { t: 10, b: 90, l: 10, r: 10 }; if (portrait()) return { t: tag.bottom + 6, b: innerHeight - box('tagBot').top + 4, l: 2, r: 2 }; const l = tag.right + 8, k = box('kit'); return { t: 6, b: innerHeight - bar.top - 4, l, r: Math.max(k.width ? innerWidth - k.left + 6 : 10, Math.min(l * .5, innerWidth * .08)) }; };
   stage.cinemaShift = () => phase === 'menu' ? (portrait() ? { x: 0, y: -innerHeight * .2 } : { x: innerWidth * .17, y: 0 }) : { x: 0, y: 0 }; stage.onResize = () => { if (phase === 'menu') menuView(); else if (phase !== 'over' && !body.classList.contains('near')) home(); };
   ui(); wire($('board')); toMenu(); if (store.get('reopen')) { store.set('reopen', null); const s = store.get('game'); if (s?.game) try { begin(s.cfg, s); } catch { toMenu(); } } stage.shift = { ...stage.shiftGoal }; stage.at = { ...stage.goal, dist: stage.goal.dist + 6, el: 24 }; stage.start(); requestAnimationFrame(() => requestAnimationFrame(() => body.classList.add('ready')));
-  window.hiddenHand = { stage, world, sound, table, idle, air, front, men, begin, play, setup, get game() { return game; }, set game(g) { game = g; }, get busy() { return busy; }, get phase() { return phase; }, get me() { return me; }, get cfg() { return cfg; }, get sel() { return sel; }, get legal() { return legal; }, sync, screen(s, y = 0) { const v = at(s).setY(y).project(stage.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
+  window.hiddenHand = { stage, world, sound, weather, posts, table, idle, air, front, men, begin, play, fire, arm, setup, skyNow, get aiming() { return aiming; }, spots, get game() { return game; }, set game(g) { game = g; }, get busy() { return busy; }, get phase() { return phase; }, get me() { return me; }, get cfg() { return cfg; }, get sel() { return sel; }, get legal() { return legal; }, sync, screen(s, y = 0) { const v = at(s).setY(y).project(stage.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
 }
 main();

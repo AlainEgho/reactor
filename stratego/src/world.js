@@ -6,9 +6,10 @@ import { FR, UK, TEAM, rider, cannon, flag, tricolour, union } from './figures.j
 import { ranker as ranker44, starsStripes, army } from './figures44.js';
 import { barrage, fieldGun, clutter44, parked, column, searchlights } from './world44.js';
 import { WW2 } from './era.js';
+import { SUN, TOD, TOD_GLSL } from './light.js';
 
 export const GROUND = -.62;
-const UP = new THREE.Vector3(0, 1, 0), FLASH = ['#fff2c0', '#ffb347', '#ff7a2a'], SUN = new THREE.Vector3(-.60, .15, -.785).normalize();
+const UP = new THREE.Vector3(0, 1, 0), FLASH = ['#fff2c0', '#ffb347', '#ff7a2a'];
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
 export function noise(x, z) {
   const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
@@ -34,19 +35,22 @@ const END = `
       }`;
 function sky() {
   return new THREE.Mesh(new THREE.SphereGeometry(140, 48, 32), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, sun: { value: SUN } },
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, sun: { value: SUN }, ...TOD },
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec3 d; uniform float t; uniform vec3 sun; ${NOISE}
+    fragmentShader: `varying vec3 d; uniform float t, day, night, dusk, over, bolt; uniform vec3 sun, moon; ${NOISE}
       void main(){
         vec3 v = normalize(d); float y = max(v.y, 0.), q = max(dot(v, sun), 0.), side = .5 + .5 * dot(normalize(v.xz + 1e-4), normalize(sun.xz));
         vec3 low = mix(vec3(.50,.38,.46), vec3(1.05,.56,.24), pow(side, 2.5)), c = mix(low, mix(vec3(.30,.34,.52), vec3(.62,.44,.44), side * side), smoothstep(.0, .20, y)); c = mix(c, vec3(.13,.23,.44), smoothstep(.14, .55, y)); c = mix(c, vec3(.05,.10,.25), smoothstep(.45, 1., y));
+        vec3 blue = mix(mix(vec3(.66,.76,.86), vec3(.34,.54,.84), smoothstep(.0, .24, y)), vec3(.12,.30,.68), smoothstep(.16, .8, y)), dark = mix(mix(vec3(.050,.066,.125), vec3(.024,.038,.092), smoothstep(.0, .24, y)), vec3(.008,.014,.044), smoothstep(.2, .9, y)); c = mix(c * mix(vec3(1.), vec3(1.10,.74,.86), dusk), blue, day);
+        if (night > .01) { vec2 sg = vec2(atan(v.z, v.x) * 40., asin(clamp(v.y, -1., 1.)) * 40.), si = floor(sg); float sh = h(si + 17.), sd = length(fract(sg) - .5 - (vec2(h(si + 3.), h(si + 9.)) - .5) * .6); float m = max(dot(v, moon), 0.); dark += step(.80, sh) * smoothstep(.11 * sh, .0, sd) * vec3(.85,.92,1.1) * (.55 + .45 * sin(t * 2. + sh * 90.)) * smoothstep(.02, .2, y); dark += vec3(.62,.72,.95) * (pow(m, 24.) * .10 + pow(m, 240.) * .28) + vec3(1.25,1.28,1.2) * smoothstep(.99905, .9993, m) * (.80 + .2 * fbm(v.xy * 60.)); c = mix(c, dark, night); }
         // the rain clouds are breaking up, and the sun gets under them
-        vec2 g = v.xz / (y + .17); float a = fbm(g * .95 + vec2(t * .010, t * .004)), b = fbm(g * .95 + vec2(t * .010, t * .004) + sun.xz * .13), thick = smoothstep(.44, .72, a), lit = clamp((a - b) * 5.5 + .35, 0., 1.);
-        vec3 cloud = mix(vec3(.17,.17,.27), vec3(.34,.27,.36), side); cloud += lit * mix(vec3(.40,.24,.28), vec3(1.25,.62,.26), pow(side, 1.6)) * (1. - thick * .35); c = mix(c, cloud, thick * .88 * smoothstep(.015, .11, y));
-        vec2 w = v.xz / (y + .30) * vec2(1.4, 3.6); c += smoothstep(.55, .85, fbm(w + 3.)) * vec3(.42,.26,.24) * smoothstep(.12, .4, y) * (1. - thick);
+        vec2 g = v.xz / (y + .17); float a = fbm(g * .95 + vec2(t * .010, t * .004)), b = fbm(g * .95 + vec2(t * .010, t * .004) + sun.xz * .13), thick = smoothstep(.44 - .34 * over, .72 - .30 * over, a), lit = clamp((a - b) * 5.5 + .35, 0., 1.);
+        vec3 cloud = mix(vec3(.17,.17,.27), vec3(.34,.27,.36), side); cloud += lit * mix(vec3(.40,.24,.28), vec3(1.25,.62,.26), pow(side, 1.6)) * (1. - thick * .35); cloud = mix(cloud * mix(vec3(1.), vec3(1.1,.72,.86), dusk), vec3(.60,.66,.74) + lit * .42, day); cloud = mix(cloud, mix(vec3(.30,.31,.35), vec3(.46,.50,.55), day) * (.72 + .5 * lit), over * .85); cloud = mix(cloud, vec3(.022,.028,.050) + lit * vec3(.045,.055,.090), night) + bolt * vec3(.42,.48,.62) * (.4 + a); c = mix(c, cloud, thick * .88 * smoothstep(.015, .11, y));
+        vec2 w = v.xz / (y + .30) * vec2(1.4, 3.6); c += smoothstep(.55, .85, fbm(w + 3.)) * mix(vec3(.42,.26,.24), vec3(.22), day) * smoothstep(.12, .4, y) * (1. - thick) * (1. - night) * (1. - over);
+        float shine = (1. - night) * (1. - over * .92) * smoothstep(-.10, .04, sun.y);
         // shafts of light fanning out from behind the clouds
-        vec3 r = normalize(cross(vec3(0,1,0), sun)), u = cross(sun, r); float an = atan(dot(v, u), dot(v, r)), ray = fbm(vec2(an * 5.5 + t * .018, t * .02)) * fbm(vec2(an * 13. - t * .01, 4.)); c += vec3(1.,.66,.32) * smoothstep(.16, .42, ray) * pow(q, 5.) * .75;
-        c += vec3(1.,.72,.38) * (smoothstep(.9982, .9988, q) * 2.6 + pow(q, 260.) * .9 + pow(q, 22.) * .34 + pow(q, 5.) * .12); gl_FragColor = vec4(c, 1.);${END}`,
+        vec3 r = normalize(cross(vec3(0,1,0), sun)), u = cross(sun, r); float an = atan(dot(v, u), dot(v, r)), ray = fbm(vec2(an * 5.5 + t * .018, t * .02)) * fbm(vec2(an * 13. - t * .01, 4.)); c += vec3(1.,.66,.32) * smoothstep(.16, .42, ray) * pow(q, 5.) * .75 * shine * (1. - day * .85);
+        c += mix(vec3(1.,.72,.38), vec3(1.,.95,.84), day) * shine * (smoothstep(.9982, .9988, q) * 2.6 + pow(q, 260.) * .9 + pow(q, 22.) * .34 + pow(q, 5.) * .12); gl_FragColor = vec4(c, 1.);${END}`,
   }));
 }
 // The mill on the ridge of Mont-Saint-Jean. Its sails are a part of their own.
@@ -144,10 +148,10 @@ export class World {
 
   build(scene) {
     this.fog = new THREE.FogExp2('#8d7176', .0125); this.sky = sky(); scene.add(this.sky);
-    scene.add(new THREE.HemisphereLight('#c9d6f2', '#7a5c3c', .72));
+    scene.add(this.hemi = new THREE.HemisphereLight('#c9d6f2', '#7a5c3c', .72)); this.soaks = []; this.beamK = this.glowK = 1; // weather.js turns these with the hour
     const key = this.key = new THREE.SpotLight('#ffe0b0', 4.4, 0, .49, .7, 0);
     key.position.set(13, 14.5, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 3.5; key.shadow.bias = -.0004; key.shadow.normalBias = .025; key.shadow.camera.near = 8; key.shadow.camera.far = 38;
-    const low = new THREE.DirectionalLight('#ffab62', 1.5); low.position.copy(SUN).multiplyScalar(20).setY(6); scene.add(key, low);
+    const low = this.low = new THREE.DirectionalLight('#ffab62', 1.5); low.position.copy(SUN).multiplyScalar(20).setY(6); scene.add(key, low);
 
     // Trampled rye, mud and wet grass.
     const geo = new THREE.PlaneGeometry(170, 170, 220, 220).rotateX(-Math.PI / 2), a = geo.attributes.position, col = new Float32Array(a.count * 3), c = new THREE.Color();
@@ -160,7 +164,7 @@ export class World {
       for (let i = 0; i < 1500; i++) { const x = rand(0, s), y = rand(0, s), r = rand(3, 22), v = rand() < .55 ? 60 : 250, q = rand(.1, .38); round(x, y, (X, Y) => { g.fillStyle = `rgba(${v},${v},${v},${q})`; g.beginPath(); g.ellipse(X, Y, r, r * .6, i, 0, 7); g.fill(); }); }
       for (let i = 0; i < 2600; i++) { const x = rand(0, s), y = rand(0, s), w = rand(0, 6.28), l = rand(8, 30), v = rand() < .4 ? 255 : 80; round(x, y, (X, Y) => { g.strokeStyle = `rgba(${v},${v},${v},.42)`; g.lineWidth = 2; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + Math.cos(w) * l, Y + Math.sin(w) * l); g.stroke(); }); }
     }); soil.wrapS = soil.wrapT = THREE.RepeatWrapping;
-    const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: soil, roughness: .92 })); land.receiveShadow = true; scene.add(land);
+    const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: soil, roughness: .92 })); land.receiveShadow = true; scene.add(land); this.soaks.push(land.material);
 
     this.trees(); this.armies(); this.fires = [];
     const still = (kit, x, z, s = 1, ry = 0, sink = .05) => { const m = kit.mesh(); m.castShadow = false; m.position.set(x, groundAt(x, z) - sink, z); m.scale.setScalar(s); m.rotation.y = ry; scene.add(m); return m; };
@@ -179,10 +183,10 @@ export class World {
   makePuddles() { // last night's rain, holding the sky
     const pos = [], uv = [], idx = []; for (let i = 0, n = 0; i < 400 && n < 34; i++) { const a = rand(0, 6.283), r = 8.6 + rand() * 11, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.max(Math.abs(x), Math.abs(z)) < 7.8) continue; n++; const w = rand(.5, 1.5), d = w * rand(.35, .7), t = rand(0, 3), y = groundAt(x, z) + .035, o = pos.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const X = u * w, Z = v * d; pos.push(x + X * Math.cos(t) - Z * Math.sin(t), y, z + X * Math.sin(t) + Z * Math.cos(t)); uv.push(u, v); } idx.push(o, o + 2, o + 1, o, o + 3, o + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, this.wet = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { sun: { value: SUN } }, vertexShader: 'varying vec2 q; varying vec3 w; void main(){ q = uv; w = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `varying vec2 q; varying vec3 w; uniform vec3 sun; ${NOISE} void main(){ float r = length(q) + (n(w.xz * 2.2) - .5) * .9; vec3 v = normalize(w - cameraPosition), f = reflect(v, vec3(0,1,0)); float s = max(dot(f, sun), 0.), side = .5 + .5 * dot(normalize(f.xz), normalize(sun.xz)), k = .10 + .62 * pow(1. - abs(v.y), 2.5); vec3 c = mix(vec3(.16,.20,.32), vec3(.66,.42,.30), side * side) * k * .72 + vec3(1.,.7,.36) * (pow(s, 90.) * .8 + pow(s, 10.) * .06); gl_FragColor = vec4(c, smoothstep(.92, .58, r) * mix(.62, .85, 1. - abs(v.y)));${END}` })); m.renderOrder = 1; this.scene.add(m);
+    const m = new THREE.Mesh(g, this.wet = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { sun: { value: SUN }, ...TOD }, vertexShader: 'varying vec2 q; varying vec3 w; void main(){ q = uv; w = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `varying vec2 q; varying vec3 w; uniform vec3 sun; ${TOD_GLSL} ${NOISE} void main(){ float r = length(q) + (n(w.xz * 2.2) - .5) * .9; vec3 v = normalize(w - cameraPosition), f = reflect(v, vec3(0,1,0)); float s = max(dot(f, sun), 0.), side = .5 + .5 * dot(normalize(f.xz), normalize(sun.xz)), k = .10 + .62 * pow(1. - abs(v.y), 2.5); vec3 c = mix(vec3(.16,.20,.32), vec3(.66,.42,.30), side * side) * k * .72 + vec3(1.,.7,.36) * (pow(s, 90.) * .8 + pow(s, 10.) * .06); gl_FragColor = vec4(tod(c), smoothstep(.92, .58, r) * mix(.62, .85, 1. - abs(v.y)));${END}` })); m.renderOrder = 1; this.scene.add(m);
   }
   makeMist() { // sheets of morning mist lying in the hollows, never over the board itself
-    const list = [[-20, 1.2, -14, 26], [14, 1.0, -27, 30], [-3, 1.4, -31, 34], [24, 1.1, 2, 28], [-25, 1.1, 10, 30], [4, 1.2, 29, 32], [-34, 2.4, -33, 40], [28, 2.2, -36, 40]], u = this.mistT = { value: 0 }; this.mist = list.map(([x, y, z, s], i) => { const m = new THREE.Mesh(this.sheet ||= new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: u, o: { value: i * 3.7 }, sun: { value: SUN } }, vertexShader: 'varying vec2 q; varying vec3 w; void main(){ q = uv * 2. - 1.; vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: `varying vec2 q; varying vec3 w; uniform float t, o; uniform vec3 sun; ${NOISE} void main(){ float a = fbm(vec2(q.x * 3. + t * .035 + o, q.y * 1.1 + o)), e = smoothstep(1., .35, abs(q.x)) * smoothstep(1., .1, abs(q.y + .15)); vec3 v = normalize(w - cameraPosition); float s = pow(max(dot(v, sun), 0.), 4.); gl_FragColor = vec4(mix(vec3(.50,.43,.50), vec3(1.05,.68,.42), .25 + s * .75), smoothstep(.30, .75, a) * e * .62 * smoothstep(3., 12., distance(w, cameraPosition)));${END}` })); m.position.set(x, groundAt(x, z) + y, z); m.scale.set(s, 5.2, 1); m.rotation.y = Math.atan2(x, z); m.renderOrder = 4; this.scene.add(m); return m; });
+    const list = [[-20, 1.2, -14, 26], [14, 1.0, -27, 30], [-3, 1.4, -31, 34], [24, 1.1, 2, 28], [-25, 1.1, 10, 30], [4, 1.2, 29, 32], [-34, 2.4, -33, 40], [28, 2.2, -36, 40]], u = this.mistT = { value: 0 }; this.mist = list.map(([x, y, z, s], i) => { const m = new THREE.Mesh(this.sheet ||= new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: u, o: { value: i * 3.7 }, sun: { value: SUN }, ...TOD }, vertexShader: 'varying vec2 q; varying vec3 w; void main(){ q = uv * 2. - 1.; vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: `varying vec2 q; varying vec3 w; uniform float t, o; uniform vec3 sun; ${TOD_GLSL} ${NOISE} void main(){ float a = fbm(vec2(q.x * 3. + t * .035 + o, q.y * 1.1 + o)), e = smoothstep(1., .35, abs(q.x)) * smoothstep(1., .1, abs(q.y + .15)); vec3 v = normalize(w - cameraPosition); float s = pow(max(dot(v, sun), 0.), 4.); gl_FragColor = vec4(tod(mix(vec3(.50,.43,.50), vec3(1.05,.68,.42), .25 + s * .75)), smoothstep(.30 - .2 * haze, .75 - .25 * haze, a) * e * (.62 + .28 * haze) * (1. - .55 * day * (1. - haze)) * smoothstep(3., 12., distance(w, cameraPosition)));${END}` })); m.position.set(x, groundAt(x, z) + y, z); m.scale.set(s, 5.2, 1); m.rotation.y = Math.atan2(x, z); m.renderOrder = 4; this.scene.add(m); return m; });
   }
   makeBirds() { // crows, put up by the first guns
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .34, .07, 0, 0, -.07, 0, 0, .07, 0, 0, 0, 0, -.42, -.07, 0, 0, 0, 0, .13, .42, 0, .10, 0, 0, -.13, .42, 0, .10, .95, 0, -.16, .30, 0, -.12, 0, 0, .13, 0, 0, -.13, -.42, 0, .10, -.42, 0, .10, -.30, 0, -.12, -.95, 0, -.16], 3)); this.birds = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: this.mistT }, vertexShader: 'uniform float t; void main(){ vec3 p = position; float o = instanceMatrix[3][0] * .7 + instanceMatrix[3][1]; float w = t * (6.5 + mod(float(gl_InstanceID), 5.) * .5) + float(gl_InstanceID) * 2.1, glide = smoothstep(-.3, .4, sin(t * .7 + float(gl_InstanceID) * 1.3)); p.y += abs(p.x) * mix(.22, sin(w) * .75, glide); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.); }', fragmentShader: 'void main(){ gl_FragColor = vec4(.045, .035, .05, 1.); }' }), 26); this.birds.frustumCulled = false; this.scene.add(this.birds);
@@ -197,11 +201,11 @@ export class World {
     this.mp = new Float32Array(n * 3).fill(-99); this.ma = new Float32Array(n * 2); this.mc = new Float32Array(n * 3);
     geo.setAttribute('position', new THREE.BufferAttribute(this.mp, 3)); geo.setAttribute('sa', new THREE.BufferAttribute(this.ma, 2)); geo.setAttribute('tint', new THREE.BufferAttribute(this.mc, 3));
     this.smoke = new THREE.Points(geo, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { px: { value: 1 } },
+      transparent: true, depthWrite: false, uniforms: { px: { value: 1 }, ...TOD },
       vertexShader: 'attribute vec2 sa; attribute vec3 tint; uniform float px; varying float a; varying vec3 c; varying float k; void main(){ vec4 q = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * q; gl_PointSize = min(sa.x * px / -q.z, 400.); a = sa.y; c = tint; k = position.x * 3. + position.z * 5.; }',
-      fragmentShader: `varying float a; varying vec3 c; varying float k;
+      fragmentShader: `varying float a; varying vec3 c; varying float k; uniform float night, bolt;
         void main(){ vec2 p = gl_PointCoord - .5; float w = atan(p.y, p.x), d = length(p) * (1. + .13*sin(w*3. + k) + .08*sin(w*5. - k*2.)); float s = smoothstep(.5, .08, d);
-          gl_FragColor = vec4(c * (.82 + .3*(-p.y + .5)), a * s);
+          gl_FragColor = vec4(c * (.82 + .3*(-p.y + .5)) * mix(vec3(1.), vec3(.30,.38,.58), night) * (1. + bolt), a * s);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -336,11 +340,11 @@ export class World {
     const b = this.balloon; b.position.set(-13 + Math.sin(t * .05) * 2, 9.6 + Math.sin(t * .4) * .35, -30); b.rotation.y = t * .04;
     this.flash.intensity *= Math.exp(-dt * 9);
     for (const g of this.battery) if (g.back > .001) { g.back *= Math.exp(-dt * 2.2); g.m.position.z = g.m.userData.home + g.dir * g.back * .7; }
-    if (this.beams && !this.calm) this.beams(t);
+    if (this.beams && !this.calm) this.beams(t, this.beamK);
     if (this.calm) { if (!this.once) { this.once = true; this.dawn(0, 3); } return; }
     this.sky.material.uniforms.t.value = this.embers.material.uniforms.t.value = t;
     if ((this.roofPuff -= dt) < 0) { this.roofPuff = .14; this.puff(this.roof, { size: 1.35, alpha: .6, rise: 1.5, life: 6.5, color: '#5b5350', wide: .5 }); if (rand() < .35) this.burst(this.roof, FLASH, 2, .7, .8); }
-    this.glow.intensity = 21 + Math.sin(t * 11) * 3 + Math.sin(t * 23) * 3;
+    this.glow.intensity = (21 + Math.sin(t * 11) * 3 + Math.sin(t * 23) * 3) * this.glowK;
     for (const f of this.fires) { if ((f.next -= dt) < 0) { f.next = .1; this.burst(f.p, FLASH, 1, .33, -.6); if (rand() < .3) this.puff(f.p, { size: .4, alpha: .3, rise: .9, life: 3, color: '#8b837c' }); } }
     if ((this.nextVolley -= dt) < 0) { this.nextVolley = rand(7, 13); this.volley(); }
     if ((this.nextShot -= dt) < 0) { this.nextShot = rand(5, 10); this.fire(); }

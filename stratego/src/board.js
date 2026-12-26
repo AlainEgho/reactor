@@ -4,6 +4,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { Kit, rand } from './kit.js';
 import { noise } from './world.js';
 import { makeField } from './field.js';
+import { SUN, TOD, TOD_GLSL } from './light.js';
+import { LAND, LAKES, RIVERS, RANGES, trace } from './europe.js';
 import { file, row } from './engine.js';
 import { WW2 } from './era.js';
 
@@ -22,33 +24,27 @@ function mapSheet() {
   const S = 2560, U = S / 10.24, o = (S - 10 * U) / 2, X = f => o + f * U; return canvasTexture(S, g => {
     g.fillStyle = '#d6c090'; g.fillRect(0, 0, S, S); const ink = 'rgba(58,36,18,'; g.lineCap = g.lineJoin = 'round';
     for (let i = 0; i < 320; i++) { const x = rand(0, S), y = rand(0, S), r = rand(20, 210), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${rand() < .5 ? '110,76,34' : '238,222,180'},.09)`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
-    // hills, as the engravers drew them: short strokes running downhill
-    for (const [hx, hy, a, b, rot] of [[1280, 620, 1080, 190, -.05], [1280, 1960, 980, 200, .05], [330, 1290, 270, 150, .5], [2200, 1260, 300, 160, -.4], [1290, 1290, 230, 120, .2]]) for (let ring = 0; ring < 3; ring++) for (let i = 0; i < 210; i++) {
-      const q = i / 210 * 6.283, k = .62 + ring * .19 + noise(Math.cos(q) * 3 + hx, Math.sin(q) * 3 + ring) * .13, A = Math.cos(q) * a * k, B = Math.sin(q) * b * k, x = hx + A * Math.cos(rot) - B * Math.sin(rot), y = hy + A * Math.sin(rot) + B * Math.cos(rot), l = rand(9, 26);
-      g.strokeStyle = ink + rand(.14, .32) + ')'; g.lineWidth = rand(1.2, 2.8); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(q) * l * .8, y + Math.sin(q) * l); g.stroke();
-    }
-    const path = (pts, w, style) => { g.strokeStyle = style; g.lineWidth = w; g.beginPath(); g.moveTo(...pts[0]); for (let i = 1; i < pts.length - 1; i++) g.quadraticCurveTo(...pts[i], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2); g.lineTo(...pts[pts.length - 1]); g.stroke(); };
-    path([[1960, 0], [2010, 300], [1850, 620], [1900, 900], [1790, 1060]], 15, 'rgba(62,96,112,.55)'); path([[770, 1500], [700, 1720], [820, 1930], [720, 2200], [780, 2560]], 14, 'rgba(62,96,112,.52)');
-    const road = pts => { path(pts, 18, ink + '.6)'); path(pts, 12, '#dfca9a'); }; road([[1270, 0], [1290, 500], [1260, 1100], [1300, 1700], [1290, 2560]]); road([[0, 720], [500, 760], [1270, 770], [1900, 720], [2560, 780]]); road([[1280, 780], [820, 900], [330, 1240], [240, 2560]]); road([[1300, 1820], [1750, 1850], [2150, 2100], [2560, 2140]]);
-    for (const [wx, wy, n] of [[300, 1010, 46], [2230, 330, 44], [2230, 1650, 38], [620, 2310, 34], [520, 280, 30]]) for (let i = 0; i < n; i++) { const x = wx + rand(-170, 170), y = wy + rand(-110, 110), r = rand(9, 17); g.fillStyle = 'rgba(72,82,40,.42)'; g.strokeStyle = ink + '.5)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); }
+    // Europe, as the engravers drew it: a wash for the sea, a line for the coast with ripples running out from it, and the mountains in short strokes
+    const Y = v => S / 2 + v * U; g.fillStyle = 'rgba(70,104,118,.40)'; g.fillRect(0, 0, S, S); trace(g, LAND, Y); g.fillStyle = '#dcc694'; g.fill(); trace(g, LAKES, Y); g.fillStyle = 'rgba(70,104,118,.40)'; g.fill();
+    g.save(); g.beginPath(); g.rect(0, 0, S, S); for (const r of LAND) { r.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](Y(x), Y(z))); g.closePath(); } g.clip('evenodd'); for (const [w, a] of [[70, .10], [46, .13], [24, .17]]) { g.strokeStyle = `rgba(40,70,84,${a})`; g.lineWidth = w; trace(g, LAND, Y); g.stroke(); } g.restore();
+    g.strokeStyle = 'rgba(52,86,102,.62)'; g.lineWidth = 6; trace(g, RIVERS, Y, false); g.stroke(); g.strokeStyle = ink + '.8)'; g.lineWidth = 5; trace(g, [...LAND, ...LAKES], Y); g.stroke();
+    for (const r of RANGES) for (let i = 0; i < r.length - 1; i++) { const [a, b] = [r[i], r[i + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 26); for (let k = 0; k < n; k++) { const u = k / n, x = Y(a[0] + (b[0] - a[0]) * u) + rand(-14, 14), y = Y(a[1] + (b[1] - a[1]) * u) + rand(-14, 14), l = rand(12, 30), s = k % 2 ? 1 : -1; g.strokeStyle = ink + rand(.3, .55) + ')'; g.lineWidth = rand(2, 4); g.beginPath(); g.moveTo(x, y); g.lineTo(x + s * l * .8, y + l); g.stroke(); } }
     // the squares: a brown wash over every other one, and each army's ground tinted with its colour
     for (let r = 0; r < 10; r++) for (let f = 0; f < 10; f++) { const x = X(f), y = o + (9 - r) * U; g.fillStyle = (r + f) % 2 === 0 ? 'rgba(74,44,20,.56)' : 'rgba(242,226,184,.20)'; g.fillRect(x, y, U, U); if (r < 4 || r > 5) { g.fillStyle = r < 4 ? 'rgba(40,82,180,.13)' : 'rgba(176,36,40,.13)'; g.fillRect(x, y, U, U); } }
     g.strokeStyle = ink + '.66)'; g.lineWidth = 4; for (let i = 0; i <= 10; i++) { g.beginPath(); g.moveTo(X(i), o); g.lineTo(X(i), S - o); g.moveTo(o, X(i)); g.lineTo(S - o, X(i)); g.stroke(); }
     for (const [r, c] of [[4, 'rgba(36,74,164,.8)'], [6, 'rgba(160,30,36,.8)']]) { g.strokeStyle = c; g.lineWidth = 9; g.setLineDash([40, 22]); g.beginPath(); g.moveTo(o, o + (10 - r) * U); g.lineTo(S - o, o + (10 - r) * U); g.stroke(); g.setLineDash([]); } g.strokeStyle = ink + '.8)'; g.lineWidth = 14; g.strokeRect(9, 9, S - 18, S - 18);
-    // the three ways through, named after the farms, or the towns, that held them
-    g.fillStyle = ink + '.9)'; g.textAlign = 'center'; for (const [t, f] of WW2 ? [['Bayeux', 1], ['Tilly', 5], ['Caen', 9]] : [['Hougoumont', 1], ['La Haye Sainte', 5], ['Papelotte', 9]]) { g.font = `600 ${t.length > 11 ? 54 : 58}px "Bodoni Moda Variable", serif`; g.fillText(t, X(f), X(5) - 26); g.font = `500 32px "Bodoni Moda Variable", serif`; } 
   });
 }
 function water() {
-  const U = { t: { value: 0 }, sun: { value: new THREE.Vector3(-.60, .15, -.785).normalize() }, ring: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, -9)) } };
+  const U = { t: { value: 0 }, sun: { value: SUN }, ...TOD, ring: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, -9)) } };
   return new THREE.ShaderMaterial({ transparent: true, uniforms: U, vertexShader: 'varying vec3 w; attribute float d; varying float e; void main(){ e = d; vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: `varying vec3 w; varying float e; uniform float t; uniform vec3 sun; uniform vec3 ring[6];
+    fragmentShader: `varying vec3 w; varying float e; uniform float t; uniform vec3 sun; uniform vec3 ring[6]; ${TOD_GLSL}
       float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
-      float wave(vec2 p){ float v = n(p * 4. + vec2(t * .5, t * .3)) * .5 + n(p * 9. - vec2(t * .7, -t * .5)) * .28 + n(p * 19. + vec2(-t, t * .8)) * .12; for (int i = 0; i < 6; i++) { float age = t - ring[i].z; if (age > 0. && age < 3.) { float r = distance(p, ring[i].xy), k = r - age * .42; v += sin(k * 42.) * exp(-k * k * 90.) * exp(-age * 1.3) * .55; } } return v; }
+      float wave(vec2 p){ float v = n(p * 4. + vec2(t * .5, t * .3)) * .5 + n(p * 9. - vec2(t * .7, -t * .5)) * .28 + n(p * 19. + vec2(-t, t * .8)) * (.12 + rain * .16); for (int i = 0; i < 6; i++) { float age = t - ring[i].z; if (age > 0. && age < 3.) { float r = distance(p, ring[i].xy), k = r - age * .42; v += sin(k * 42.) * exp(-k * k * 90.) * exp(-age * 1.3) * .55; } } return v; }
       void main(){
         vec2 p = w.xz; float a = wave(p), b = wave(p + vec2(.02, 0.)), c = wave(p + vec2(0., .02)); vec3 V = normalize(cameraPosition - w); float steep = 3.2 * smoothstep(.12, .8, V.y) + .10; vec3 N = normalize(vec3((a - b) * steep, 1., (a - c) * steep)), R = reflect(-V, N); float f = .06 + .94 * pow(1. - max(dot(N, V), 0.), 4.), side = .5 + .5 * dot(normalize(R.xz + 1e-3), normalize(sun.xz));
         vec3 deep = mix(vec3(.045,.13,.15), vec3(.16,.24,.17), smoothstep(.55, 1., e + a * .08)), sky = mix(vec3(.24,.36,.58), vec3(1.0,.64,.38), side * side * smoothstep(.95, .2, R.y)); vec3 q = mix(deep, sky, clamp(f + .20, 0., 1.)); q += vec3(1.,.82,.5) * pow(max(dot(R, normalize(vec3(.62,.68,.2))), 0.), 220.) * 2.4 + vec3(1.,.7,.4) * pow(max(dot(R, sun), 0.), 40.) * .8;
-        float foam = smoothstep(.93, 1., e + (n(p * 14. + t * .3) - .5) * .12); q = mix(q, vec3(.80,.78,.68), foam * .55); gl_FragColor = vec4(q, mix(.90, .6, smoothstep(.86, 1., e)));
+        float foam = smoothstep(.93, 1., e + (n(p * 14. + t * .3) - .5) * .12); q = mix(q, vec3(.80,.78,.68), foam * .55); vec3 lit = mix(tod(q), q * vec3(.80,1.05,1.30) + vec3(.03,.07,.11), day * (1. - over * .8) * (1. - night)); gl_FragColor = vec4(lit, mix(.90, .6, smoothstep(.86, 1., e)));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
