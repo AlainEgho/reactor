@@ -23,7 +23,7 @@ jobs:
         run: |
           mkdir -p site/icons
           cp index.html play.html privacy.html gamedata.txt manifest.webmanifest sw.js CNAME .nojekyll site/
-          cp icons/icon-192.png icons/icon-512.png icons/apple-touch-icon.png site/icons/
+          cp icons/icon-192.png icons/icon-512.png icons/apple-touch-icon.png icons/robomind.webp icons/chess.webp icons/hidden-hand.webp site/icons/
           mkdir -p site/santa-chess
           cp santa-chess/index.html santa-chess/THIRD-PARTY-LICENSES.txt site/santa-chess/
           mkdir -p site/stratego
