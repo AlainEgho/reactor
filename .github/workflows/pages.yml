@@ -26,6 +26,8 @@ jobs:
           cp icons/icon-192.png icons/icon-512.png icons/apple-touch-icon.png site/icons/
           mkdir -p site/santa-chess
           cp santa-chess/index.html santa-chess/THIRD-PARTY-LICENSES.txt site/santa-chess/
+          mkdir -p site/stratego
+          cp stratego/index.html stratego/THIRD-PARTY-LICENSES.txt site/stratego/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

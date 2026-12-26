@@ -1,0 +1,17 @@
+{
+  "name": "hidden-hand",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Hidden Hand: a 3D game of concealed armies in Normandy or at Waterloo, built into one offline HTML file.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@fontsource-variable/bodoni-moda": "^5.3.1",
+    "@fontsource/libre-caslon-text": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}

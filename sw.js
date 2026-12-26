@@ -1,5 +1,5 @@
 /* RoboMind: tiny service worker so mobile browsers can offer Add to Home Screen. */
-const CACHE = 'robomind-shell-v2';
+const CACHE = 'robomind-shell-v3';
 const SHELL = [
   './',
   './index.html',
@@ -23,7 +23,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-  if (new URL(req.url).pathname.startsWith('/santa-chess')) return;
+  if (/^\/(santa-chess|stratego)(\/|$)/.test(new URL(req.url).pathname)) return;
   event.respondWith(
     caches.match(req).then((hit) => hit || fetch(req).then((res) => {
       const copy = res.clone();

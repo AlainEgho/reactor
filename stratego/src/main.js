@@ -1,0 +1,291 @@
+import * as THREE from 'three';
+import { Game, COUNT, complete, SPY, SCOUT, MINER, SERGEANT, LIEUTENANT, CAPTAIN, MAJOR, COLONEL, GENERAL, MARSHAL, BOMB, FLAG, file, row, name, home as homeSquares, movable, isLake } from './engine.js';
+import { arrange, think as consider } from './ai.js';
+import { Stage, ease } from './stage.js';
+import { World } from './world.js';
+import { makeBoard, Markers, ContactShadows, at, squareAt } from './board.js';
+import { makePiece, dress, stands, portraits, TITLE, WHO, SIDE, VEHICLE } from './figures.js';
+import { WW2 } from './era.js';
+import { Air } from './air.js';
+import { Front } from './front.js';
+import { groundAt } from './world.js';
+import { heightAt } from './field.js';
+import { march, meet, unveil, turn, facing, Idle } from './battle.js';
+import { Badges, badgeURL } from './badges.js';
+import { blow } from './kit.js';
+import { sound } from './sound.js';
+
+const $ = id => document.getElementById(id), body = document.body;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LEVEL = { easy: 'easy', medium: 'medium', hard: 'hard' }, ORDER = [MARSHAL, GENERAL, COLONEL, MAJOR, CAPTAIN, LIEUTENANT, SERGEANT, MINER, SCOUT, SPY, BOMB, FLAG];
+const TALL = WW2 ? [1.0, 1.1, 1.0, 1.05, 1.05, 1.15, 1.05, 1.1, 1.15, 1.15, 1.2, .85, 1.35] : [1.0, 1.05, 1.0, 1.0, 1.1, 1.05, 1.15, 1.1, 1.45, 1.2, 1.2, .85, 1.35];
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem('hiddenhand:' + k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem('hiddenhand:' + k, JSON.stringify(v)); } catch { /* private window: play on without saving */ } },
+};
+let stage, world, table, marks, badges, shade, pics, idle;
+let game = new Game(), cfg = { mode: 'ai', level: 'easy', human: 1 };
+let phase = 'menu';   // menu | setup | curtain | play | over
+let me = 0;           // whose eyes we see through: 1, -1, or 0 while the device changes hands
+let fighters = [];   // the two in a close-up; anyone who would stand in front of them ducks out of the picture
+let busy = false, turnId = 0, view = 1, sel = -1, legal = [], hover = -1, cursor = -1, hint = null, closeUps = true, faces = true, rough = true, discs = false, raids = true, air = null, front = null, tray = 0, news = '', after = null;
+const men = new Map(); // square -> mesh
+// Which way a piece looks: at the player holding the device, or at the enemy.
+const yawOf = side => faces && phase !== 'menu' ? (view > 0 ? 0 : Math.PI) : facing(side), ease1 = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+
+// ---------- The computer player ----------
+const ai = {
+  jobs: new Map(), id: 0, worker: null,
+  init() {
+    try {
+      this.worker = new Worker(URL.createObjectURL(new Blob([__WORKER__], { type: 'text/javascript' })));
+      this.worker.onmessage = ({ data }) => { this.jobs.get(data.id)?.ok(data.move); this.jobs.delete(data.id); };
+      this.worker.onerror = () => { this.worker = null; for (const j of this.jobs.values()) j.ok(consider(j.q.view, j.q.level)); this.jobs.clear(); };
+    } catch { this.worker = null; } // where workers are not allowed, it thinks on the page instead
+  },
+  // It is handed only what that side could see for itself.
+  ask(level) { const q = { id: ++this.id, view: game.view(game.turn), level }; return new Promise(ok => { if (this.worker) { this.jobs.set(q.id, { ok, q }); this.worker.postMessage(q); } else setTimeout(() => ok(consider(q.view, level)), 60); }); },
+};
+
+// ---------- Pieces on the field ----------
+const shown = p => phase === 'menu' || phase === 'over' || p.seen || (phase !== 'curtain' && p.side === me) ? p.rank : 0;
+function put(s) { const p = game.cells[s], m = makePiece(p.side, shown(p)); m.position.copy(at(s)); m.rotation.y = m.userData.yaw = yawOf(p.side); stage.scene.add(m); men.set(s, m); return m; }
+function sync() { idle.clear(); stage.settle(); for (const m of men.values()) stage.scene.remove(m); men.clear(); for (let s = 0; s < 100; s++) if (game.cells[s]) put(s); }
+// Put cloaks on and take them off, according to who is looking.
+function recloak() { idle.clear(); for (const [s, m] of men) { const r = shown(game.cells[s]); if (m.userData.shows !== r) dress(m, m.userData.side, r); } }
+const MINE = TITLE[BOMB].toLowerCase(), rankName = (side, r) => WHO[side][r] + (r < BOMB ? `, rank ${r}` : '');
+
+// The map table or the bare field; pieces on coloured stands or on their own feet. Whoever is in the middle of something changes at the next chance.
+let stale = false; function scenery(again) { table.userData.ground(rough); stands(discs); marks.colours(discs); badges.plain = !discs; front?.seat(); stale ||= !!again; }
+function restand() { if (!stale || busy) return; stale = false; idle.clear(); for (const m of men.values()) dress(m, m.userData.side, m.userData.shows); }
+
+// ---------- A turn ----------
+const mine = () => !busy && (phase === 'setup' || (phase === 'play' && game.winner === null && game.turn === me));
+const save = () => store.set('game', { game: game.save(), cfg, phase: phase === 'setup' ? 'setup' : 'play', me });
+
+async function play(from, to) {
+  if (busy || phase !== 'play') return; const id = ++turnId, gone = () => id !== turnId; busy = true; clearSel(); hint = null; hover = -1;
+  const a = men.get(from), d = men.get(to), p = game.cells[from], foe = game.cells[to], ra = shown(p), rd = foe && shown(foe), e = game.play(from, to); save(); for (const m of [a, d]) if (m) { idle.stop(m); m.userData.duck = 1; m.visible = true; m.scale.setScalar(1); } men.delete(from); paint(); hud();
+  const kit = { stage, world, sound: { play: (...x) => { if (!gone()) sound.play(...x); } } }, goal = at(to), dir = goal.clone().sub(at(from)).normalize();
+  if (!foe) {
+    men.set(to, a); await march({ ...kit, m: a, to: goal, rank: ra }); if (gone()) return; if (!ra && p.seen) await unveil({ ...kit, m: a, side: p.side, rank: p.rank }); if (gone()) return;
+    if (Math.abs(Math.sin((a.rotation.y - yawOf(p.side)) / 2)) > .03) turn(stage, a, yawOf(p.side)); kit.sound.play('move'); news = p.seen && !ra ? `${SIDE[p.side]} sent a ${WW2 ? 'scout racing' : 'skirmisher running'} to ${name(to)}.` : `${SIDE[p.side]} moved from ${name(from)} to ${name(to)}.`; say(news);
+  } else {
+    const near = closeUps && !calm; if (!near) stage.rush = 1.5; if (near) body.classList.add('near'); fighters = near ? [a, d] : []; await march({ ...kit, m: a, to: goal.clone().addScaledVector(dir, WW2 ? -1 : -.76), rank: ra }); if (gone()) return;
+    await meet({ ...kit, a, d, A: p.rank, D: foe.rank, result: e.result, veiled: { a: !ra, d: !rd }, near, on: w => { if (gone()) return; if (w === 'known') versus(e, p.side); if (w === 'result') verdict(e, p.side); } }); if (gone()) return;
+    if (e.result <= 0) stage.scene.remove(a); if (e.result >= 0) stage.scene.remove(d); if (e.result >= 0) men.delete(to); if (e.result > 0) men.set(to, a);
+    if (game.winner === null) endClose(); if (front && e.result) front.salute(e.result > 0 ? p.side : -p.side); if (e.result > 0) { await march({ ...kit, m: a, to: goal, rank: p.rank, sec: .4 }); if (gone()) return; turn(stage, a, yawOf(p.side)); }
+    news = tell(e, p.side); say(news);
+  }
+  if (gone()) return; stage.rush = 1; busy = false; paint(); hud(); if (game.winner !== null) return finish();
+  if (cfg.mode === 'two') { await stage.wait(foe ? .5 : .35); if (!gone()) curtain(game.turn, () => { show('play'); startTurn(); }); } else computer();
+}
+function tell(e, side) {
+  const A = TITLE[e.rank].toLowerCase(), D = TITLE[e.foe].toLowerCase(), S = SIDE[side];
+  if (e.foe === FLAG) return `${S} took the flag!`; if (e.foe === BOMB) return e.result > 0 ? `${S} cleared a ${MINE} at ${name(e.to)}.` : `${S} lost a ${A} to a ${MINE} at ${name(e.to)}.`;
+  const an = w => (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w; return e.result > 0 ? `${S}’s ${A} beat ${an(D)} at ${name(e.to)}.`.replace('French’s', 'French').replace('British’s', 'British').replace(/(Allies|Germans)’s/, '$1’') : e.result < 0 ? `${S} attacked with ${an(A)} and lost to ${an(D)} at ${name(e.to)}.` : `Both sides lost ${an(A)} at ${name(e.to)}.`;
+}
+function endClose() { fighters = []; body.classList.remove('near'); $('versus').classList.remove('on'); stage.rush = 1; home(); }
+function versus(e, side) { // the French always stand on the left
+  const box = $('versus'), R = { [side]: e.rank, [-side]: e.foe }; for (const [i, s] of [[0, 1], [1, -1]]) { const f = box.querySelectorAll('figure')[i], r = R[s]; f.className = ''; f.querySelector('.pic').src = pics[s * 20 + r]; f.querySelector('.rk').src = badgeURL(s, r); f.querySelector('b').textContent = TITLE[r]; f.querySelector('span').textContent = WHO[s][r]; } $('verdict').textContent = 'against'; box.classList.add('on');
+}
+function verdict(e, side) { const f = $('versus').querySelectorAll('figure'), i = side > 0 ? 0 : 1; if (e.result <= 0) f[i].className = 'lost'; if (e.result >= 0) f[1 - i].className = 'lost'; $('verdict').textContent = e.foe === FLAG ? 'captured' : e.foe === BOMB ? (e.result > 0 ? 'cleared' : 'blown up') : e.result ? 'beaten' : 'both fall'; }
+
+async function computer() {
+  if (phase !== 'play' || game.winner !== null || cfg.mode !== 'ai' || game.turn === cfg.human) return; const id = turnId; hud();
+  const [m] = await Promise.all([ai.ask(cfg.level), stage.wait(.45)]); if (id === turnId && phase === 'play' && m) play(m.from, m.to);
+}
+async function askHint() {
+  if (!mine() || phase !== 'play') return; const id = turnId; $('hint').disabled = true; $('status').textContent = 'Asking the staff officers…'; const m = await ai.ask('hard'); $('hint').disabled = false; if (id !== turnId || !mine() || !m) return;
+  clearSel(); hint = [m.from, m.to]; paint(); hud(); toast(`Try the ${TITLE[game.cells[m.from].rank].toLowerCase()}`, 3200); say(`Hint: ${name(m.from)} to ${name(m.to)}`);
+}
+// A bomb came down close by: everybody near it jumps.
+function startle(p, size) { if (phase !== 'play' || busy) return; for (const m of men.values()) { const d = m.position.distanceTo(p); if (d < 6 && !idle.on.has(m) && !(m.userData.hop?.y > 0)) m.userData.hop = { y: .001, v: (1 - d / 6) * 2.3 * size, d: d * .03 }; } }
+function hop(dt) { for (const m of men.values()) { const h = m.userData.hop; if (!h) continue; if ((h.d -= dt) > 0) continue; h.y += h.v * dt; h.v -= 11 * dt; if (h.y <= 0 || busy || idle.on.has(m) || m === men.get(sel)) { if (!busy || !m.userData.limbs) m.position.y = 0; m.userData.hop = null; } else m.position.y = h.y; } }
+function finish() {
+  const w = game.winner, id = turnId, you = cfg.mode === 'ai' && w === cfg.human; phase = 'over'; store.set('game', null); clearSel(); recloak(); paint(); hud(); show('over'); body.classList.add('near'); if (!closeUps || calm) endClose();
+  sound.play(cfg.mode === 'ai' && w && !you ? 'lose' : w ? 'win' : 'sad', w); stage.wait(.9).then(() => { if (id !== turnId) return; fighters = []; body.classList.remove('near'); $('versus').classList.remove('on'); stage.rush = 1; stage.cinema(undefined, { dist: 18, el: 17, y: .9 }); });
+  if (w) { let n = 0; for (const [s, m] of men) if (game.cells[s].side === w && movable(game.cells[s].rank) && !calm) { const d = 1 + (n++ % 9) * .09; stage.wait(d).then(async () => { for (let i = 0; i < 5 && id === turnId; i++) await stage.tween(.45, t => { m.position.y = Math.sin(Math.PI * t) * .32; }, t => t); m.position.y = 0; }); } for (let i = 0; i < 9; i++) stage.wait(1.1 + i * .4).then(() => id === turnId && world.burst(new THREE.Vector3((i % 3 - 1) * 3.6, 2 + i % 2, (i % 4 - 1.5) * 2.4), w > 0 ? ['#4f86ff', '#ffffff', '#ff4a55'] : ['#ff4a40', '#ffffff', '#ffd45a'], 80, 1.7, 3)); world.parade(true, w); }
+  const turns = Math.ceil(game.log.length / 2), count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, left = s => game.cells.filter(p => p?.side === s).length;
+  $('overTitle').textContent = !w ? 'Neither side breaks' : cfg.mode === 'ai' ? (you ? 'The field is yours' : 'Your flag is lost') : `${SIDE[w]} win`; if (w && game.reason === 'stuck' && !you && cfg.mode === 'ai') $('overTitle').textContent = 'Your army is spent';
+  $('overText').textContent = (game.reason === 'flag' ? `${SIDE[w]} took the flag in ${count(turns, 'turn')}, with ${count(left(w), 'piece')} still standing.` : game.reason === 'stuck' && w ? `${SIDE[-w]} have nobody left who can move, after ${count(turns, 'turn')}.` : game.reason === 'stuck' ? 'Nobody on either side can move.' : 'Three hundred turns went by without a fight, so the armies march home.') + (cfg.mode === 'ai' && w ? ` ${you ? 'You beat the computer on' : 'The computer was playing on'} ${LEVEL[cfg.level]}.` : '');
+  $('overPic').src = pics['face' + (w || 1)]; say($('overTitle').textContent + '. ' + $('overText').textContent); stage.wait(w ? 2.6 : 1.2).then(() => { if (id === turnId && phase === 'over') { $('over').hidden = false; $('again').focus({ preventScroll: true }); } });
+}
+
+// ---------- Before the battle ----------
+const placed = r => game.cells.reduce((n, p) => n + (p?.side === me && p.rank === r), 0), left = r => COUNT[r] - placed(r), full = () => ORDER.every(r => !left(r)), zone = s => s >= 0 && (me > 0 ? s < 40 : s > 59);
+function choose(r) { if (!mine() || phase !== 'setup') return; if (sel >= 0) { takeBack(sel); return; } tray = tray === r || !left(r) ? 0 : r; sound.play('pick'); paint(); hud(); }
+function drop(s, r, wait = 0) { // one piece comes down onto its square
+  game.cells[s] = { id: 0, side: me, rank: r, moved: false, seen: false }; const m = put(s); if (calm) return; m.position.y = 2.2 + wait * 3; m.visible = wait === 0; stage.wait(wait).then(() => { if (men.get(s) !== m) return; m.visible = true; return stage.tween(.34, t => { if (men.get(s) === m && sel !== s) m.position.y = 2.2 * (1 - t); }, ease.bounce); }).then(() => { if (men.get(s) === m && phase === 'setup') { world.burst(at(s).setY(.04), ['#b39a72', '#8a6f4c'], 5, .3); } });
+}
+function place(s) { if (!tray || !zone(s) || game.cells[s]) return false; const r = tray; drop(s, r); sound.play('swap'); say(`${TITLE[r]} placed at ${name(s)}, ${left(r)} left`); if (!left(r)) tray = ORDER.find(q => left(q)) || 0; save(); paint(); hud(); return true; }
+function lift(s) { const m = men.get(s); if (m) { idle.stop(m); stage.scene.remove(m); } men.delete(s); game.cells[s] = null; }
+function takeBack(s) { const r = game.cells[s].rank; sel = -1; legal = []; lift(s); tray = r; sound.play('pick'); say(`${TITLE[r]} taken off the field`); save(); paint(); hud(); }
+function clearArmy() { if (!mine() || phase !== 'setup') return; clearSel(); for (const s of homeSquares(me)) if (game.cells[s]) lift(s); tray = 0; sound.play('shuffle'); save(); paint(); hud(); }
+// Puts everyone who is still missing on the empty squares, the way a sensible army that looks most like yours would stand.
+function fill(want) {
+  const S = homeSquares(me), have = S.map(s => game.cells[s]?.rank); if (!want) { let best = -1; for (let i = 0; i < 250; i++) { const a = arrange(), n = a.filter((r, j) => r === have[j]).length; if (n > best) { best = n; want = a; } } }
+  const open = S.map((s, i) => [s, want[i]]).filter(([s]) => !game.cells[s]); let n = 0; const rest = []; for (const [s, r] of open) if (left(r)) drop(s, r, n++ * .018); else rest.push(s); for (const s of rest) drop(s, ORDER.find(r => left(r)), n++ * .018); tray = 0; sound.play('shuffle'); save(); paint(); hud();
+}
+function trayRows() {
+  if (!$('trayRows').children.length || $('trayRows').dataset.side !== String(me)) { $('trayRows').dataset.side = me; $('trayRows').innerHTML = ORDER.map(r => `<button type="button" data-rank="${r}"><img class="pic" src="${pics[me * 20 + r]}" alt="" draggable="false"><img class="rk" src="${badgeURL(me, r)}" alt=""><i></i><span>${TITLE[r].replace('Powder mine', 'Mine')}</span></button>`).join(''); }
+  for (const b of $('trayRows').children) { const r = +b.dataset.rank, n = left(r); b.querySelector('i').textContent = n || ''; b.disabled = !n && sel < 0; b.setAttribute('aria-pressed', tray === r); b.setAttribute('aria-label', `${TITLE[r]}, ${n} left to place`); }
+}
+function setup(side) { me = view = side; tray = 0; show('setup'); recloak(); home(); paint(); hud(); }
+async function swap(a, b) {
+  if (!game.cells[b]) { const m = men.get(a), id = turnId; busy = true; clearSel(); idle.stop(m); game.cells[b] = game.cells[a]; game.cells[a] = null; men.delete(a); men.set(b, m); paint(); sound.play('swap'); const p = m.position.clone(), q = at(b); await stage.tween(.3, t => { m.position.lerpVectors(p, q, t); m.position.y = Math.sin(Math.PI * t) * .45 + p.y * (1 - t); }); if (id !== turnId) return; busy = false; save(); paint(); hud(); return; }
+  const A = men.get(a), B = men.get(b), c = game.cells, id = turnId; busy = true; clearSel(); [c[a], c[b]] = [c[b], c[a]]; men.set(a, B); men.set(b, A); idle.stop(A); idle.stop(B); paint(); sound.play('swap'); hud();
+  const pa = A.position.clone(), pb = B.position.clone(), qa = at(b), qb = at(a); await stage.tween(.38, t => { A.position.lerpVectors(pa, qa, t); A.position.y = Math.sin(Math.PI * t) * .55 + pa.y * (1 - t); B.position.lerpVectors(pb, qb, t); B.position.y = Math.sin(Math.PI * t) * .3; }); if (id !== turnId) return; busy = false; save(); paint(); hud();
+}
+async function shuffle() {
+  if (!mine() || phase !== 'setup') return; if (!full()) { clearSel(); fill(); return; } const id = turnId; busy = true; clearSel(); sound.play('shuffle'); const S = homeSquares(me), want = arrange(), old = S.map(s => [men.get(s), game.cells[s]]), by = {}; for (const o of old) (by[o[1].rank] ||= []).push(o); idle.clear();
+  const go = S.map((s, i) => { const [m, p] = by[want[i]].pop(); game.cells[s] = p; men.set(s, m); return [m, m.position.clone(), at(s), Math.random() * .3]; }); paint(); await stage.tween(.75, t => { for (const [m, a, b, d] of go) { const u = THREE.MathUtils.smoothstep(t, d, d + .7); m.position.lerpVectors(a, b, u); m.position.y = Math.sin(Math.PI * u) * (.3 + d); } }, t => t); if (id !== turnId) return; busy = false; save(); paint(); hud();
+}
+function ready() {
+  if (!mine() || phase !== 'setup' || !full()) return; sound.wake(); clearSel(); tray = 0; stage.settle(); const army = game.ranks(me); store.set('army', army); game.place(me, army);
+  if (cfg.mode === 'two') { if (me > 0) curtain(-1, () => setup(-1), true); else curtain(1, () => { show('play'); opening(); startTurn(); }, 2); return; } show('play'); opening(); save(); recloak(); home(); paint(); hud(); computer();
+}
+function opening() { news = ''; if (air) { air.wait = 7 + Math.random() * 4; front.wait = 3.5; } sound.play('begin'); toast('To battle!', 1700); if (!calm) world.parade(true, 1); }
+function startTurn() { me = view = game.turn; recloak(); home(); paint(); hud(); save(); }
+// While the device changes hands, everybody is under a cloak.
+function curtain(side, next, stageOf) {
+  me = 0; view = side; show('curtain'); after = next; clearSel(); recloak(); paint(); home(); const S = SIDE[side]; $('curPic').src = pics['face' + side]; $('curT').textContent = `Pass to ${S.replace('The', 'the')}`; $('curP').textContent = stageOf === true ? 'Your army is hidden. Now the other side sets out theirs.' : stageOf === 2 ? `Both armies are in place. ${SIDE[1]} move first.` : unnamed(news); $('lift').textContent = `I command ${SIDE[side].replace('The', 'the')}`; $('curtain').hidden = false; $('lift').focus({ preventScroll: true });
+}
+
+// ---------- Picking and dragging ----------
+function clearSel() { if (phase !== 'setup') tray = 0; const m = sel >= 0 && men.get(sel); if (m && !busy) { m.position.copy(at(sel)); m.rotation.set(0, yawOf(m.userData.side), 0); } sel = -1; legal = []; }
+function select(s) {
+  const p = game.cells[s]; clearSel(); hint = null; if (phase === 'setup') legal = homeSquares(me).filter(q => q !== s); else { legal = game.movesFrom(s); if (!legal.length) { sound.play('no'); toast(p.rank === BOMB ? `A ${MINE} stays where it is` : p.rank === FLAG ? 'The flag stays where it is' : 'Nowhere to go from here'); paint(); hud(); return; } }
+  sel = s; tray = 0; idle.stop(men.get(s)); sound.play(p.rank === COLONEL ? 'gallop' : VEHICLE[p.rank] || 'pick'); say(`${rankName(p.side, p.rank)}, picked up at ${name(s)}`); paint(); hud();
+}
+function act(to) { if (!legal.includes(to)) return false; const from = sel; if (phase === 'setup') swap(from, to); else play(from, to); return true; }
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(), cyl = new THREE.Mesh(new THREE.CylinderGeometry(.3, .36, 1, 10)); cyl.material.side = THREE.DoubleSide;
+function aim(x, y) { ndc.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); ray.setFromCamera(ndc, stage.camera); }
+function pick(x, y) { // a piece under the pointer wins over the square behind it
+  aim(x, y); let best = -1, near = Infinity; for (const [s, m] of men) { const h = TALL[m.userData.shows] * .92; cyl.scale.set(1, h, 1); cyl.position.copy(at(s)).setY(h / 2); cyl.updateMatrixWorld(); const r = ray.intersectObject(cyl)[0]; if (r && r.distance < near) { near = r.distance; best = s; } }
+  const flat = ray.ray.intersectPlane(ground, hit) ? squareAt(hit.x, hit.z) : -1; if (phase === 'setup' && (tray || sel >= 0) && zone(flat) && !game.cells[flat]) return flat; if (sel >= 0 && phase === 'play') { if (legal.includes(best)) return best; if (legal.includes(flat) && (best < 0 || best === sel || game.cells[best].side !== me)) return flat; if (best === sel) return flat === sel || flat < 0 ? sel : best; } return best >= 0 ? best : flat;
+}
+let drag = null, pinch = 0; const touches = new Map(), ours = s => s >= 0 && game.cells[s]?.side === me;
+function wire(c) {
+  c.addEventListener('pointerdown', e => {
+    sound.wake(); touches.set(e.pointerId, e); try { c.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ } if (cursor >= 0) { cursor = -1; paint(); } if (body.classList.contains('near')) { stage.rush = 3.2; return; }
+    if (touches.size === 2) { dropBack(); drag = null; const [a, b] = [...touches.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); return; } if (phase === 'menu' || phase === 'curtain' || touches.size > 2) return;
+    const s = mine() && e.button === 0 ? pick(e.clientX, e.clientY) : -1, own = ours(s); drag = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, s, was: sel, piece: own && !(phase === 'setup' && sel >= 0 && sel !== s), moved: false }; if (drag.piece && sel !== s) select(s);
+  });
+  c.addEventListener('pointermove', e => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, e); if (touches.size === 2) { const [a, b] = [...touches.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) zoom(pinch / d); pinch = d; return; }
+    if (!drag) { if (e.pointerType === 'mouse') { const s = mine() ? pick(e.clientX, e.clientY) : -1, h = s >= 0 && (ours(s) || legal.includes(s) || game.cells[s]) ? s : -1; if (h !== hover) { hover = h; c.style.cursor = ours(h) || legal.includes(h) ? 'pointer' : ''; paint(); hud(); } } return; }
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > (e.pointerType === 'mouse' ? 5 : 10)) drag.moved = true; if (!drag.moved) return;
+    if (drag.piece && mine() && sel === drag.s) { aim(e.clientX, e.clientY); const m = men.get(sel); if (!m || !ray.ray.intersectPlane(ground, hit)) return; m.position.set(THREE.MathUtils.clamp(hit.x, -5.4, 5.4), .32, THREE.MathUtils.clamp(hit.z, -5.4, 5.4)); const s = squareAt(hit.x, hit.z), h = legal.includes(s) ? s : -1; if (h !== hover) { hover = h; paint(); } }
+    else if (!drag.piece) { stage.drift = false; stage.goal.az -= (e.clientX - drag.lx) * .006; stage.goal.el = THREE.MathUtils.clamp(stage.goal.el + (e.clientY - drag.ly) * .25, 9, 84); if (calm) stage.at.az = stage.goal.az; } drag.lx = e.clientX; drag.ly = e.clientY;
+  });
+  const up = e => {
+    touches.delete(e.pointerId); if (touches.size < 2) pinch = 0; const d = drag; drag = null; if (!d) return; if (e.type === 'pointercancel') return dropBack(); if (!mine()) return;
+    if (d.piece && d.moved && sel === d.s) { const s = squareAt(hit.x, hit.z); hover = -1; if (legal.includes(s)) { men.get(sel).position.y = .1; act(s); } else { if (phase === 'setup' && overTray(e)) { takeBack(sel); return; } if (s !== sel) sound.play('no'); dropBack(); clearSel(); paint(); hud(); } return; }
+    if (d.moved) return; if (phase === 'setup' && sel < 0 && place(d.s)) return; if (d.s >= 0 && !d.piece && sel >= 0) { if (!act(d.s)) { clearSel(); paint(); hud(); } } else if (d.piece && d.was === d.s) { clearSel(); paint(); hud(); } else if (d.s < 0) { clearSel(); paint(); hud(); }
+  };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('contextmenu', e => e.preventDefault());
+  c.addEventListener('wheel', e => { if (phase === 'menu' || body.classList.contains('near')) return; e.preventDefault(); zoom(Math.exp(e.deltaY * .0012)); }, { passive: false });
+  c.addEventListener('keydown', e => {
+    const step = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+    if (body.classList.contains('near') && (e.key === 'Enter' || e.key === ' ')) { stage.rush = 3.2; e.preventDefault(); return; }
+    if (step && (phase === 'play' || phase === 'setup')) {
+      e.preventDefault(); if (cursor < 0) cursor = sel >= 0 ? sel : view > 0 ? 34 : 65; else { const f = file(cursor) + step[0] * view, r = row(cursor) + step[1] * view; if (f >= 0 && f < 10 && r >= 0 && r < 10) cursor = r * 10 + f; }
+      const p = game.cells[cursor], k = p && shown(p); say(name(cursor) + (isLake(cursor) ? ', pond' : !p ? ', empty' : k ? `, ${SIDE[p.side]}: ${TITLE[k]}${k < BOMB ? ' ' + k : ''}` : `, ${SIDE[p.side]}: unknown${p.moved ? ', has moved' : ''}`) + (legal.includes(cursor) ? phase === 'setup' ? ', can swap' : p ? ', can attack' : ', can move here' : '')); paint(); hud();
+    } else if ((e.key === 'Enter' || e.key === ' ') && cursor >= 0 && mine()) { e.preventDefault(); sound.wake(); if (phase === 'setup' && place(cursor)) return; if (sel >= 0 && legal.includes(cursor)) act(cursor); else if (sel === cursor) { clearSel(); paint(); hud(); } else if (ours(cursor)) select(cursor); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && phase === 'setup' && mine() && ours(cursor)) { e.preventDefault(); clearSel(); takeBack(cursor); }
+    else if (e.key === 'Escape') { tray = 0; clearSel(); cursor = -1; paint(); hud(); }
+  });
+}
+const overTray = e => !!document.elementsFromPoint(e.clientX, e.clientY).find(x => x.id === 'tray');
+function dropBack() { const m = sel >= 0 && men.get(sel); if (m) m.position.copy(at(sel)); hover = -1; }
+function zoom(k) { stage.drift = false; stage.goal.dist = THREE.MathUtils.clamp(stage.goal.dist * k, (stage.fit || 20) * .35, (stage.fit || 20) * 1.4); }
+const portrait = () => innerWidth < innerHeight * 1.05;
+function home(o) { stage.look(view > 0 ? 0 : Math.PI, portrait() ? 66 : 57, o); }
+
+// ---------- What the page shows ----------
+function paint() {
+  const last = game.log[game.log.length - 1]; marks.set('last', last && phase !== 'setup' ? [last.from, last.to] : []); marks.set('sel', sel >= 0 ? [sel] : []); marks.set('hint', hint || []); marks.set('hover', cursor >= 0 ? [cursor] : hover >= 0 && (sel < 0 || legal.includes(hover)) ? [hover] : []);
+  if (phase === 'play') marks.targets(legal.filter(s => !game.cells[s]), legal.filter(s => game.cells[s])); else marks.targets(phase === 'setup' && (tray || sel >= 0) ? homeSquares(me).filter(s => !game.cells[s]) : [], []);
+}
+// The squares carry no names, so what is written on the screen leaves them out; the spoken text for screen readers keeps them.
+const unnamed = s => s.replace(/ (at|from|to) [a-j]\d+\b/g, '');
+let toastT = 0; function toast(s, ms = 1600) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+const say = s => { $('live').textContent = s; };
+const plural = (r, n) => n === 1 ? TITLE[r] : TITLE[r] === 'Spy' ? 'Spies' : TITLE[r] + 's';
+function hud() {
+  for (const [id, side] of [['tagTop', -view], ['tagBot', view]]) {
+    const el = $(id); el.dataset.team = side > 0 ? 'one' : 'two'; el.classList.toggle('turn', phase === 'setup' ? side === me : game.winner === null && game.turn === side); el.querySelector('.face').src = pics['face' + side]; el.querySelector('.nm').textContent = SIDE[side]; el.querySelector('.who').textContent = cfg.mode === 'two' ? '' : side === cfg.human ? 'You' : 'Computer, ' + LEVEL[cfg.level];
+    el.querySelector('.left').replaceChildren(...ORDER.map(r => { const n = COUNT[r] - game.lost[side].filter(x => x === r).length, s = document.createElement('span'); s.className = n ? '' : 'out'; s.title = `${plural(r, COUNT[r])}: ${n} of ${COUNT[r]} left`; s.innerHTML = `<img src="${badgeURL(side, r)}" alt="${plural(r, COUNT[r])}">${n}`; return s; }));
+  }
+  const q = sel >= 0 ? sel : hover >= 0 ? hover : -1, p = q >= 0 && game.cells[q], k = p && shown(p); $('status').textContent = phase === 'over' ? 'The battle is over' : phase === 'setup' ? (sel >= 0 ? `${rankName(me, game.cells[sel].rank)}. Tap where he should stand` : tray ? `${rankName(me, tray)}: ${left(tray)} to place` : k && p.side === me ? rankName(me, k) : full() ? 'Tap two pieces to swap them' : 'Pick a piece, then tap your squares') : cfg.mode === 'ai' && game.turn !== cfg.human ? `${SIDE[game.turn]} are thinking…` : p && !busy ? (k ? rankName(p.side, k) : p.moved ? 'Unknown, but it has moved' : 'Unknown, and it has not moved yet') : cfg.mode === 'two' ? `${SIDE[game.turn]} to move` : 'Your move';
+  $('hint').disabled = !mine(); if (phase === 'setup') { trayRows(); const all = full(), some = ORDER.some(r => placed(r)); $('ready').disabled = !mine() || !all; $('shuffle').disabled = !mine(); $('clear').disabled = !mine() || !some; $('fillName').textContent = all ? 'Shuffle' : some ? 'Fill rest' : 'Fill'; const last = store.get('army'); $('lastArmy').hidden = !(Array.isArray(last) && complete(last)); }
+}
+function show(p) { phase = p; body.dataset.phase = p; $('menu').hidden = p !== 'menu'; $('hud').hidden = p === 'menu'; $('over').hidden = $('curtain').hidden = true; }
+function parade() { game = new Game().place(1, arrange()).place(-1, arrange()); } // for the start screen
+function toMenu() {
+  turnId++; busy = false; fighters = []; clearSel(); hint = null; hover = cursor = -1; body.classList.remove('near'); $('versus').classList.remove('on'); $('toast').classList.remove('on'); stage.rush = 1; show('menu'); me = 0; const s = store.get('game'); $('resume').hidden = !s?.game; parade(); sync(); paint(); menuView(); $('start').focus({ preventScroll: true });
+}
+const menuView = () => stage.cinema(stage.at.az, { dist: 12.6, el: 8, y: 2.25 });
+function begin(c, saved) {
+  turnId++; busy = false; fighters = []; body.classList.remove('near'); $('versus').classList.remove('on'); hint = null; cursor = hover = sel = -1; legal = []; cfg = c; news = ''; stage.rush = 1; let to = 'setup'; if (saved) { game = Game.load(saved.game); to = saved.phase; } else { parade(); for (const s of cfg.mode === 'two' ? [...homeSquares(1), ...homeSquares(-1)] : homeSquares(cfg.human)) game.cells[s] = null; }
+  if (to === 'setup') { me = view = saved?.me || (cfg.mode === 'two' ? 1 : cfg.human); phase = 'setup'; sync(); setup(me); save(); if (!saved) toast('Place your army', 1900); }
+  else if (cfg.mode === 'two') { phase = 'curtain'; me = 0; sync(); curtain(game.turn, () => { show('play'); startTurn(); }, game.log.length ? 0 : 2); } else { me = view = cfg.human; phase = 'play'; sync(); show('play'); home(); paint(); hud(); computer(); }
+  if (phase !== 'curtain') $('board').focus({ preventScroll: true });
+}
+function castRows() {
+  const NOTE = { [MARSHAL]: 'Beats everyone. Only a spy who strikes first, or a mine, can stop him.', [GENERAL]: 'Second only to the marshal.', [COLONEL]: WW2 ? 'Commands from the hatch of a tank.' : 'Heavy cavalry.', [MAJOR]: 'Beats every company officer.', [CAPTAIN]: 'Good for finding out who is who.', [LIEUTENANT]: WW2 ? 'Beats sergeants, engineers and scouts.' : 'Beats sergeants, sappers and skirmishers.', [SERGEANT]: WW2 ? 'Beats engineers and scouts.' : 'Beats sappers and skirmishers.', [MINER]: `The only one who can clear a ${MINE}.`, [SCOUT]: WW2 ? 'Drives any distance in a straight line, and may attack at the end of it. That gives him away.' : 'Runs any distance in a straight line, and may attack at the end of it. Running gives him away.', [SPY]: 'Beats the marshal, but only when attacking. Loses to everyone else.', [BOMB]: 'Never moves. Blows up anyone who attacks it, except ' + (WW2 ? 'an engineer.' : 'a sapper.'), [FLAG]: 'Never moves. Lose it and you lose the game.' };
+  $('castRows').innerHTML = ORDER.map(r => `<li><img class="rk" src="${badgeURL(1, r)}" alt="${r < BOMB ? r : ''}"><img class="pic" src="${pics[20 + r]}" alt=""><img class="pic" src="${pics[-20 + r]}" alt=""><div><b>${TITLE[r]}</b><em>${COUNT[r]} in each army</em><p>${NOTE[r]}</p></div></li>`).join('');
+}
+function ui() {
+  const form = $('form'), v = k => new FormData(form).get(k), last = store.get('cfg'); if (last) for (const k of ['mode', 'level', 'side']) { const el = form.querySelector(`[name=${k}][value="${last[k]}"]`); if (el) el.checked = true; }
+  const flip = () => { for (const f of form.querySelectorAll('[data-ai]')) f.hidden = v('mode') !== 'ai'; }; form.onchange = flip; flip(); let musicOn = store.get('music') === true; sound.on = store.get('sound') !== false; closeUps = store.get('near') !== false; faces = store.get('faces') !== false; rough = store.get('ground') !== false; discs = store.get('discs') === true; raids = store.get('raids') !== false; const wake = () => { sound.wake(); if (musicOn) sound.setMusic(true); };
+  form.onsubmit = e => { e.preventDefault(); wake(); store.set('cfg', { mode: v('mode'), level: v('level'), side: v('side') }); begin({ mode: v('mode'), level: v('level'), human: v('side') === 'uk' ? -1 : v('side') === 'any' ? (Math.random() < .5 ? 1 : -1) : 1 }); };
+  $('resume').onclick = () => { wake(); const s = store.get('game'); try { begin(s.cfg, s); } catch { store.set('game', null); toMenu(); } };
+  const lamps = () => { $('sound').setAttribute('aria-pressed', sound.on); $('music').setAttribute('aria-pressed', musicOn); }; lamps();
+  $('sound').onclick = () => { sound.wake(); sound.on = !sound.on; store.set('sound', sound.on); lamps(); sound.play('pick'); }; $('music').onclick = () => { sound.wake(); musicOn = !musicOn; store.set('music', musicOn); sound.setMusic(musicOn); lamps(); };
+  { // how the field looks: every choice shows at once
+    const V = $('view'), B = $('viewBtn'), open = on => { V.hidden = !on; B.setAttribute('aria-expanded', on); }; for (const [k, v] of Object.entries({ ground: rough, discs, faces, near: closeUps, raids, era: WW2 })) V.elements[k].value = v ? '1' : '0'; scenery(); B.onclick = () => open(V.hidden); V.onsubmit = e => e.preventDefault();
+    V.onchange = e => { const k = e.target.name, v = e.target.value === '1'; if (k === 'ground') rough = v; else if (k === 'discs') discs = v; else if (k === 'faces') faces = v; else if (k === 'raids') raids = v; else if (k === 'era') { store.set('era', v ? 1944 : 1815); store.set('reopen', true); location.reload(); return; } else closeUps = v; store.set(k, v); sound.play('pick'); if (k === 'ground' || k === 'discs') scenery(k === 'discs'); };
+    addEventListener('pointerdown', e => { if (!V.hidden && !V.contains(e.target) && !B.contains(e.target)) open(false); }, true); addEventListener('keydown', e => { if (e.key === 'Escape' && !V.hidden) { open(false); B.focus(); e.stopPropagation(); } }, true);
+  }
+  $('clear').onclick = clearArmy; $('lastArmy').onclick = () => { const a = store.get('army'); if (!mine() || !complete(a || [])) return; clearArmy(); fill(a); };
+  { // pick a kind in the tray by tapping, or drag it straight onto the field
+    let held = null; const T = $('trayRows'), ghost = $('ghost'), end = () => { held = null; ghost.hidden = true; if (hover >= 0) { hover = -1; paint(); } };
+    T.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b || b.disabled || sel >= 0 || !mine() || e.button) return; held = { r: +b.dataset.rank, x: e.clientX, y: e.clientY, out: false }; });
+    addEventListener('pointermove', e => { if (!held) return; if (!held.out && Math.hypot(e.clientX - held.x, e.clientY - held.y) > 9) { held.out = true; tray = held.r; ghost.src = pics[me * 20 + tray]; ghost.hidden = false; paint(); hud(); } if (!held.out) return; ghost.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; aim(e.clientX, e.clientY); const s = ray.ray.intersectPlane(ground, hit) ? squareAt(hit.x, hit.z) : -1, h = !overTray(e) && zone(s) && !game.cells[s] ? s : -1; if (h !== hover) { hover = h; paint(); } });
+    addEventListener('pointerup', () => { if (!held) return; const s = hover, out = held.out; end(); if (out) { T.dataset.dragged = 1; setTimeout(() => delete T.dataset.dragged, 0); if (s >= 0) { sound.wake(); place(s); } } }); addEventListener('pointercancel', end);
+    T.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !T.dataset.dragged) { sound.wake(); choose(+b.dataset.rank); } });
+  }
+  $('hint').onclick = askHint; $('turn').onclick = () => { view = -view; home(); hud(); }; $('shuffle').onclick = shuffle; $('ready').onclick = ready; $('lift').onclick = () => { sound.wake(); $('curtain').hidden = true; after?.(); $('board').focus({ preventScroll: true }); };
+  $('home').onclick = $('toMenu').onclick = toMenu; $('again').onclick = () => begin(cfg); $('look').onclick = () => { $('over').hidden = true; home(); }; $('who').onclick = $('who2').onclick = () => $('cast').showModal(); $('castClose').onclick = () => $('cast').close(); $('cast').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.close(); };
+}
+
+// The page is written for 1944; for 1815 a few words change.
+function words() { body.dataset.era = WW2 ? 1944 : 1815; if (WW2) return; $('loading').innerHTML = '<p>The sun is coming up over Waterloo…</p>'; const L = document.querySelectorAll('[name=side] + span'); L[0].textContent = 'The French, first move'; L[1].textContent = 'The British'; }
+words();
+async function main() {
+  await Promise.all(['700 40px "Bodoni Moda Variable"', '400 16px "Libre Caslon Text"', '700 16px "Libre Caslon Text"'].map(f => document.fonts.load(f))).catch(() => {});
+  try { stage = new Stage($('board'), calm); } catch { $('loading').innerHTML = '<p>This game needs WebGL, and this browser has it switched off. Turn on hardware acceleration in the browser settings, then reload.</p>'; return; }
+  pics = portraits(224); world = new World(calm); table = makeBoard(world); stage.scene.add(world.scene, table); stage.scene.fog = world.fog; world.boom = k => { if (phase !== 'menu') sound.play(k); }; marks = new Markers(stage.scene); shade = new ContactShadows(stage.scene); badges = new Badges(stage.scene); idle = new Idle(world, stage, sound); if (WW2) { const c = { stage, world, sound: { play: (k, ...a) => { if (phase !== 'menu') sound.play(k, ...a); } }, table, height: (x, z) => rough ? heightAt(x, z) : Math.max(Math.abs(x), Math.abs(z)) < 6.3 ? -.08 : groundAt(x, z), hit: startle }; air = new Air(c); front = new Front({ ...c, air }); front.seat(); } ai.init(); castRows();
+  const eye = new THREE.Vector3(), line = new THREE.Vector3(), off = new THREE.Vector3(); function clearView(dt) {
+    if (fighters.length) { eye.copy(stage.camera.position); line.copy(fighters[0].position).lerp(fighters[1].position, .5).setY(.5); line.sub(eye); }
+    for (const m of men.values()) { let want = 1; if (fighters.length && !fighters.includes(m)) { off.copy(m.position).setY(.5).sub(eye); const t = off.dot(line) / line.lengthSq(); if (t < .93 && off.addScaledVector(line, -Math.max(0, t)).length() < .55 + .55 * t) want = 0; } const k = m.userData.duck ?? 1, n = m.userData.duck = k + Math.sign(want - k) * Math.min(Math.abs(want - k), dt * 5); if (k !== n || n < 1) { m.scale.setScalar(Math.max(.001, n)); m.visible = n > .02; } }
+  }
+  let wait = 16, duck = 9; stage.onFrame.push(dt => {
+    world.update(dt); world.px(innerHeight * stage.ratio / (2 * Math.tan(17 * Math.PI / 180))); restand(); marks.group.visible = (phase === 'play' || phase === 'curtain' || phase === 'setup') && !body.classList.contains('near'); const now = world.t, resting = !busy && !calm && phase !== 'over'; if (!calm) { table.userData.live(now); blow(now); }
+    if (!resting) for (const m of men.values()) { if (calm && !busy) m.rotation.y = yawOf(m.userData.side); m.userData.yaw = m.rotation.y; } else for (const [s, m] of men) { // everyone breathes a little; the piece you pick up is keen to go
+      const on = s === sel && !drag?.moved, o = file(s) * 1.7 + row(s) * .9, yaw = m.userData.yaw = ease1(m.userData.yaw, yawOf(m.userData.side), 1 - Math.exp(-dt * 7)); if (on) { m.position.y = .07 + Math.abs(Math.sin(now * 5)) * .12; m.rotation.set(0, yaw + Math.sin(now * 4) * .25, Math.sin(now * 8) * .04); } else if (!idle.on.has(m) && !(s === sel)) m.rotation.set(0, yaw + Math.sin(now * .8 + o) * .04, m.userData.shows ? 0 : Math.sin(now * 1.3 + o) * .018);
+    }
+    if (resting && sel >= 0 && phase === 'play') for (const s of legal) { const m = men.get(s); if (m) m.rotation.z += Math.sin(now * 38 + s) * .03; }
+    if (!calm && phase !== 'over') idle.update(dt, [...men].filter(([s]) => s !== sel).map(q => q[1]), !busy);
+    if (air) { hop(dt); const o = { go: !calm && raids && (phase === 'menu' || phase === 'play') && !body.classList.contains('near'), menu: phase === 'menu', now }; air.update(dt, o); front.update(dt, o); }
+    const list = []; if (phase !== 'menu') for (const [s, m] of men) { const p = game.cells[s]; if (!p) continue; const r = m.userData.shows; if (r) list.push([m, p.side, r]); else if (p.moved) list.push([m, p.side, 'boot']); } badges.update(list, stage.at.az, portrait() ? .38 : .27, !body.classList.contains('near')); clearView(dt); shade.update([...men.values()]);
+    if (!calm && (wait -= dt) < 0) { wait = 34; world.parade(); } if (!calm && phase === 'play' && (duck -= dt) < 0) { duck = 22 + Math.random() * 20; sound.play('quack'); }
+  });
+  stage.insets = () => { const box = id => $(id).getBoundingClientRect(), bar = box('bar'), setting = phase === 'setup', tag = box(setting ? 'tray' : 'tagTop'); if (setting && portrait()) return { t: 10, b: innerHeight - tag.top + 4, l: 2, r: 2 }; if (!tag.width) return { t: 10, b: 90, l: 10, r: 10 }; if (portrait()) return { t: tag.bottom + 6, b: innerHeight - box('tagBot').top + 4, l: 2, r: 2 }; const l = tag.right + 8; return { t: 6, b: innerHeight - bar.top - 4, l, r: Math.max(10, Math.min(l * .5, innerWidth * .08)) }; };
+  stage.cinemaShift = () => phase === 'menu' ? (portrait() ? { x: 0, y: -innerHeight * .2 } : { x: innerWidth * .17, y: 0 }) : { x: 0, y: 0 }; stage.onResize = () => { if (phase === 'menu') menuView(); else if (phase !== 'over' && !body.classList.contains('near')) home(); };
+  ui(); wire($('board')); toMenu(); if (store.get('reopen')) { store.set('reopen', null); const s = store.get('game'); if (s?.game) try { begin(s.cfg, s); } catch { toMenu(); } } stage.shift = { ...stage.shiftGoal }; stage.at = { ...stage.goal, dist: stage.goal.dist + 6, el: 24 }; stage.start(); requestAnimationFrame(() => requestAnimationFrame(() => body.classList.add('ready')));
+  window.hiddenHand = { stage, world, sound, table, idle, air, front, men, begin, play, setup, get game() { return game; }, set game(g) { game = g; }, get busy() { return busy; }, get phase() { return phase; }, get me() { return me; }, get cfg() { return cfg; }, get sel() { return sel; }, get legal() { return legal; }, sync, screen(s, y = 0) { const v = at(s).setY(y).project(stage.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
+}
+main();

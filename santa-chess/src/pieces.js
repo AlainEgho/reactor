@@ -15,8 +15,7 @@ const GREEN = {
 const isRed = c => c === RED;
 
 function base(k, c, r = .37) {
-  k.turn('glaze', c.main, [[0, 0], [r, 0], [r + .012, .03], [r - .015, .075], [0, .085]], { sharp: true });
-  k.ring('metal', c.metal, [0, .078, 0], r - .03, .016);
+  k.stand(() => { k.turn('glaze', c.main, [[0, 0], [r, 0], [r + .012, .03], [r - .015, .075], [0, .085]], { sharp: true }); k.ring('metal', c.metal, [0, .078, 0], r - .03, .016); });
 }
 const folds = (c, n) => { const dark = new THREE.Color(c.deep); return (x, y, z, col) => { const w = Math.sin(Math.atan2(z, x) * n + y * 3); if (y < .62) col.lerp(dark, Math.max(0, w) * .55 * Math.min(1, (.72 - y) * 1.6)); else if (w < -.4) col.offsetHSL(0, 0, .03); }; };
 function face(k, c, y, z, r, { brow = c.beard } = {}) {
@@ -26,7 +25,7 @@ function face(k, c, y, z, r, { brow = c.beard } = {}) {
     for (const s of [-1, 1]) {
       k.ball('glaze', '#ffe23d', [s * r * .37, y + r * .24, z * .93], r * .25, [1, 1.15, .6]);
       k.ball('glaze', '#8c1414', [s * r * .31, y + r * .2, z * 1.09], r * .1);
-k.tube('cloth', c.beard, [[s * r * .1, y + r * .36, z * 1.12], [s * r * .38, y + r * .54, z * 1.06], [s * r * .74, y + r * .62, z * .84]], r * .095, { taper: .55, sides: 9 });
+      k.tube('cloth', c.beard, [[s * r * .1, y + r * .36, z * 1.12], [s * r * .38, y + r * .54, z * 1.06], [s * r * .74, y + r * .62, z * .84]], r * .095, { taper: .55, sides: 9 });
     }
     k.ball('cloth', c.deep, [0, y + r * .02, z * 1.12], r * .13, [1.4, .8, .8]);
     k.tube('glaze', '#33120f', [[-r * .82, y - r * .06, z * .72], [-r * .5, y - r * .42, z * 1.08], [0, y - r * .53, z * 1.2], [r * .5, y - r * .42, z * 1.08], [r * .82, y - r * .06, z * .72]], r * .055, { len: 24 });
@@ -76,7 +75,7 @@ function grinch(c) {
   k.limb();
   k.fluff(c.trim, .985, .125, .05, 12);
   // head: wide cheeks, narrow top
-  face(k, c, H + .02, .155, .168);
+  k.limb('head', [0, 1.0, 0]); face(k, c, H + .02, .155, .168);
   for (const s of [-1, 1]) k.lumps('cloth', c.main, [[s * .15, H - .05, .02, .062, [.9, 1.3, 1]], [s * .165, H + .03, .0, .055, [.8, 1.3, 1]], [s * .12, H - .1, .05, .05]]);
   k.ball('cloth', c.main, [0, H + .05, -.045], .165, [1, 1, .95]);
   // the borrowed hat
@@ -85,7 +84,7 @@ function grinch(c) {
   for (let i = 0; i < a.count; i++) { const t = (a.getY(i) + .2) / .4; a.setX(i, a.getX(i) - t * t * .24); a.setY(i, a.getY(i) - t * t * t * .16); }
   hat.computeVertexNormals();
   k.add('cloth', hat, '#d2403a', { p: [0, 1.46, 0] });
-  k.lumps('cloth', '#fff4e4', [[-.245, 1.49, 0, .06]]);
+  k.lumps('cloth', '#fff4e4', [[-.245, 1.49, 0, .06]]); k.limb();
   return k;
 }
 
@@ -113,7 +112,7 @@ function king(c) {
   }
   k.fluff(c.trim, .98, .145, .06, 12);
   // head and beard
-  face(k, c, 1.13, .142, .155);
+  k.limb('head', [0, 1.0, 0]); face(k, c, 1.13, .142, .155);
   k.lumps('cloth', c.beard, [[0, .98, .15, .12, [1.05, 1, .7]], [-.09, 1.02, .12, .085], [.09, 1.02, .12, .085], [0, .87, .185, .095, [1, 1.1, .7]], [0, red ? .79 : .75, .2, .062, [1, red ? 1 : 1.7, .8]],
     [-.13, 1.09, .06, .06], [.13, 1.09, .06, .06], [-.055, 1.085, .165, .042, [1.4, .7, .8]], [.055, 1.085, .165, .042, [1.4, .7, .8]], [0, 1.08, -.1, .11]]);
   // hat
@@ -125,6 +124,7 @@ function king(c) {
     k.add('cloth', hat, c.main, { p: [0, 1.45, 0] });
     k.lumps('cloth', c.trim, [[-.205, 1.56, -.05, .066]]);
   }
+  k.limb();
   return k;
 }
 
@@ -149,7 +149,7 @@ function queen(c) {
   k.fluff(c.trim, .885, .135, .058, 12);
   for (const s of [-1, 1]) k.tube('cloth', c.main, [[s * .15, .84, 0], [s * .235, .7, .1], [s * .09, .635, .23]], .052, { sides: 12 });
   k.lumps('cloth', c.trim, [[0, .63, .25, .085], [-.075, .63, .235, .075], [.075, .63, .235, .075]]);
-  face(k, c, 1.075, .128, .138, { brow: '#e9e4de' });
+  k.limb('head', [0, .95, 0]); face(k, c, 1.075, .128, .138, { brow: '#e9e4de' });
   if (red) k.ball('glaze', '#c9262e', [0, 1.015, .131], .022, [1.5, .7, .6]);
   const hair = red ? '#f4efe9' : c.plum;
   k.ball('cloth', hair, [0, 1.105, -.03], .152, [1.02, 1.05, .98]);
@@ -167,7 +167,7 @@ function queen(c) {
     k.add('metal', new THREE.ConeGeometry(.036, tall, 4), c.metal, { p: [x, 1.255 + tall / 2, z], r: [0, -a, 0] });
     k.ball(red ? 'glaze' : 'glow', red ? '#fff' : c.glow, [x, 1.265 + tall, z], .021);
   }
-  k.ball('glaze', red ? '#d3141f' : '#c9f27a', [0, 1.24, .13], .026);
+  k.ball('glaze', red ? '#d3141f' : '#c9f27a', [0, 1.24, .13], .026); k.limb();
   return k;
 }
 
@@ -196,7 +196,7 @@ function bishop(c) {
   k.cyl('glow', c.glow, [.2, .39, .27], .044, .044, .1, { g: 1.5 });
   k.cyl('metal', c.metal, [.2, .335, .27], .06, .06, .02);
   k.limb();
-  face(k, c, .9, .136, .148, { brow: red ? '#a5562b' : c.beard });
+  k.limb('head', [0, .78, 0]); face(k, c, .9, .136, .148, { brow: red ? '#a5562b' : c.beard });
   for (const s of [-1, 1]) k.add('cloth', new THREE.ConeGeometry(.048, .17, 10), c.skin, { p: [s * .19, .93, 0], r: [0, 0, -s * 1.25], s: [1, 1, .55] });
   k.lumps('cloth', red ? '#a5562b' : c.beard, [[0, .93, -.06, .135], [-.1, .985, .07, .05], [.1, .985, .07, .05]]);
   if (red) k.tube('glaze', '#8c2f28', [[-.04, .845, .137], [0, .832, .143], [.04, .845, .137]], .008);
@@ -271,7 +271,7 @@ export function knight(c, rudolph, bare) {
   k.lumps('cloth', c.furLight, [[0, .69, .285, .085, [.9, 1.3, .8]], [0, .79, .315, .062, [.9, 1.2, .8]]]);
   k.ring('glaze', c.main, [0, .755, .215], .118, .03, { r: [Math.PI / 2 - .45, 0, 0] });
   for (let i = 0; i < 5; i++) { const a = (i - 2) * .55; k.ball('metal', c.metal, [Math.sin(a) * .135, .72 - Math.cos(a) * .055, .22 + Math.cos(a) * .125], .031); }
-  k.ball('cloth', c.fur, [0, 1.02, .3], .125, [.92, .95, 1.15]);
+  k.limb('head', [0, .95, .27]); k.ball('cloth', c.fur, [0, 1.02, .3], .125, [.92, .95, 1.15]);
   k.ball('cloth', c.furLight, [0, .97, .435], .083, [.95, .82, 1.15]);
   k.ball(rudolph ? 'glow' : 'glaze', rudolph ? '#ff1408' : red ? '#4a3024' : '#24365c', [0, .995, .525], rudolph ? .05 : .036, 1, { g: rudolph ? .42 : 1 });
   for (const s of [-1, 1]) {
@@ -283,6 +283,7 @@ export function knight(c, rudolph, bare) {
     k.tube('glaze', c.antler, [at(.22, 1.31, .185), at(.29, 1.35, .15), at(.335, 1.42, .14)], .018, o);
     k.tube('glaze', c.antler, [at(.21, 1.29, .19), at(.17, 1.37, .15), at(.16, 1.45, .14)], .017, o);
   }
+  k.limb();
   return k;
 }
 
@@ -342,11 +343,15 @@ function pawn(c) {
 }
 
 const MAKE = { [P]: pawn, [N]: knight, [B]: bishop, [R]: rook, [Q]: queen, [K]: king };
-export const HEIGHT = { [P]: .66, [N]: 1.48, [B]: 1.64, [R]: 1.12, [Q]: 1.42, [K]: 1.66 };
+const HEIGHT = { [P]: .66, [N]: 1.48, [B]: 1.64, [R]: 1.12, [Q]: 1.42, [K]: 1.66 };
 const cache = new Map();
+let set; // the set in use: XMAS below, or the armies of Waterloo
+export const usePieces = s => { set = s; };
+let bases = true; // the round disc under every piece, which the player can switch off
+export const useBases = on => { bases = on; };
 function model(p, special) {
-  const id = p + (special ? '*' : '');
-  if (!cache.has(id)) { const k = MAKE[Math.abs(p)](p > 0 ? RED : GREEN, special); let rig; cache.set(id, { ...k.build(undefined, 'tail'), tail: k.pivots.tail && k.part('tail'), rig: () => rig ||= k.rig() }); }
+  const id = set.id + p + (special ? '*' : '') + (bases ? '' : '-');
+  if (!cache.has(id)) { const k = set.make(p, special); if (!bases) k.withoutBase(.085); let rig; cache.set(id, { ...k.build(undefined, 'tail'), tail: k.pivots.tail && k.part('tail'), rig: () => rig ||= k.rig() }); }
   return cache.get(id);
 }
 export function makePiece(p, special = false) {
@@ -369,13 +374,15 @@ export function joint(m) {
 export function unjoint(m) {
   if (!m.userData.limbs) return;
   for (const c of Object.values(m.userData.limbs)) if (c !== m.userData.tail) m.remove(c);
+  for (const c of m.userData.props || []) c.removeFromParent(); m.userData.props = null;
   m.geometry = m.userData.whole.geometry; m.material = m.userData.whole.materials; m.userData.limbs = null;
 }
 
-export const WHO = {
+const WHO = {
   1: { [K]: 'Santa', [Q]: 'Mrs. Claus', [R]: 'Chimney', [B]: 'Elf', [N]: 'Reindeer', [P]: 'Present' },
   [-1]: { [K]: 'The Grinch', [Q]: 'Grinch queen', [R]: 'Sooty chimney', [B]: 'Sneaky elf', [N]: 'Max the dog', [P]: 'Stolen present' },
 };
+export const XMAS_PIECES = { id: 'xmas', height: HEIGHT, who: WHO, make: (p, special) => MAKE[Math.abs(p)](p > 0 ? RED : GREEN, special) };
 export const CHESS = { [K]: 'King', [Q]: 'Queen', [R]: 'Rook', [B]: 'Bishop', [N]: 'Knight', [P]: 'Pawn' };
 
 // Small portraits of every piece for the page: { '1': dataURL, '-6': dataURL, ... }
@@ -389,11 +396,11 @@ export function portraits(size = 168) {
   scene.add(key, rim, new THREE.HemisphereLight('#dfe9ff', '#6b4a3a', 1.6));
   for (const side of [1, -1]) for (let t = 1; t <= 6; t++) {
     const m = makePiece(side * t); m.rotation.y = t === N ? -.95 : -.28; scene.add(m);
-    const h = HEIGHT[t]; cam.position.set(0, h * .5 + .75, h * 2.3 + .62); cam.lookAt(0, h * .49, 0);
+    const h = set.height[t]; cam.position.set(0, h * .5 + .75, h * 2.3 + .62); cam.lookAt(0, h * .49, 0);
     r.render(scene, cam); out[side * t] = canvas.toDataURL('image/png'); scene.remove(m);
   }
   // Close-ups of the two kings, for the name tags.
-  for (const side of [1, -1]) { const m = makePiece(side * K); m.rotation.y = -.25; scene.add(m); cam.position.set(0, 1.35, 2.15); cam.lookAt(0, 1.2, 0); r.render(scene, cam); out[side > 0 ? 'santa' : 'grinch'] = canvas.toDataURL('image/png'); scene.remove(m); }
+  for (const side of [1, -1]) { const m = makePiece(side * K); m.rotation.y = -.25; scene.add(m); cam.position.set(0, 1.35, 2.15); cam.lookAt(0, 1.2, 0); r.render(scene, cam); out['face' + side] = canvas.toDataURL('image/png'); scene.remove(m); }
   r.dispose(); r.forceContextLoss();
   return out;
 }
@@ -401,6 +408,6 @@ export function portraits(size = 168) {
 // Prepare the jointed figures one at a time while nothing else is going on, so no first move stutters.
 export function warmUp() {
   const jobs = [1, -1].flatMap(side => [P, N, B, R, Q, K].map(t => side * t));
-  const next = () => { const p = jobs.shift(); if (!p) return; model(p).rig(); (window.requestIdleCallback || setTimeout)(next); };
+  const mine = set, next = () => { const p = jobs.shift(); if (!p || set !== mine) return; model(p).rig(); (window.requestIdleCallback || setTimeout)(next); };
   setTimeout(next, 800);
 }

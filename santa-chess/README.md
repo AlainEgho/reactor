@@ -1,10 +1,10 @@
-# Santa vs the Grinch: 3D Christmas chess
+# Sleighmate, Waterloo, Ragnarök and Emberhold: 3D chess in four worlds
 
-A 3D chess game on a gingerbread board in the snow. It runs in the browser, works offline, and is one HTML file under 1 MB.
+Play Santa against the Grinch on a gingerbread board in the snow, Napoleon against Wellington on a campaign map at Waterloo, Odin against Loki on an island in a fjord on the last night of the world, or the last kingdom against an orc warband on islands floating in the sky. It runs in the browser, works offline, and is one HTML file of about 1.5 MB.
 
 ## Play
 
-Download `index.html` and open it in a browser. There is nothing to install.
+Download `index.html` and open it in a browser. There is nothing to install. Choose Christmas, Waterloo, Vikings or Orcs on the start screen. Add `#christmas`, `#waterloo`, `#vikings` or `#orcs` to the address to open one directly.
 
 ## The pieces
 
@@ -17,9 +17,44 @@ Download `index.html` and open it in a browser. There is nothing to install.
 | Rook | Chimneys | Chimneys |
 | Pawn | Presents | Presents |
 
+| Piece | The French | The British |
+| --- | --- | --- |
+| King | Napoleon | Wellington |
+| Queen | Empress Joséphine | The Duchess of Richmond |
+| Knight | Cuirassier | Scots Grey |
+| Bishop | Eagle bearer | Ensign |
+| Rook | Cannon | Cannon |
+| Pawn | Line infantry | Redcoats |
+
+| Piece | Odin's side | Loki's side |
+| --- | --- | --- |
+| King | Odin, with his spear and a raven | Loki, in broken chains |
+| Queen | Freyja, in her falcon cloak | Hel, half living and half dead |
+| Knight | Sleipnir, the horse with eight legs | Fenrir the wolf |
+| Bishop | Valkyries | Dead seeresses |
+| Rook | Longships | Ghost ships |
+| Pawn | Vikings | Draugr, the walking dead |
+
+| Piece | The kingdom | The warband |
+| --- | --- | --- |
+| King | King Rowan | Warlord Brugg |
+| Queen | Archmage, circled by crystals | Bone witch, circled by skulls |
+| Knight | Gryphon | War boar |
+| Bishop | Elf rangers | Goblin bombers |
+| Rook | Storm towers | War towers |
+| Pawn | Swordsmen | Orc raiders |
+
 ## Features
 
 - Full chess rules, including castling, en passant and promotion
+- Every piece fires, throws or signals as it moves, and fights for a second before a capture
+- Waiting pieces have small habits of their own: soldiers salute, horses paw the ground, presents peek out
+- Round the Christmas board: igloos, waving snowmen, campfires, and Santa's sleigh waiting with two reindeer
+- In Waterloo a drum major and five drummer boys march up beside the board now and then, play, and march off
+- In Ragnarök the world serpent swims round the island, valkyries fly past under the northern lights, a burning ship drifts on the fjord, and lightning strikes when a king is in check
+- In Emberhold a dragon circles the floating islands and sometimes sweeps past the board breathing fire, and gryphons or rocket goblins fly by
+- The runes round the Ragnarök board and the glowing cracks in the Emberhold board show whose move it is
+- A Bases button shows or hides the round disc under every piece
 - Four difficulty levels, or two players on one screen
 - Hints, undo, keyboard play, and a saved game you can carry on later
 - Sounds generated in the browser, with no audio files
@@ -34,10 +69,10 @@ npm run build
 npm test
 ```
 
-The build bundles `src/` into `index.html`. The chess engine is in `src/engine.js`, and the characters are in `src/pieces.js`.
+The build bundles `src/` into `index.html`. The chess engine is in `src/engine.js`, and `src/themes.js` holds everything that differs between the four games. The fights are in `src/fight.js`. The characters are in `src/pieces.js`, `src/war-pieces.js`, `src/norse-pieces.js` and `src/orcs-pieces.js`.
 
 ## Credits
 
-Made with [three.js](https://threejs.org) and the Sansita and Sansita Swashed fonts. Their licences are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). Built with Claude Code.
+Made with [three.js](https://threejs.org) and the Sansita, Sansita Swashed, Bodoni Moda, Libre Caslon Text, Metamorphous, Alegreya, Grenze and Grenze Gotisch fonts. Their licences are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). Built with Claude Code.
 
-This is a free, fan-made project. It is not affiliated with or endorsed by Dr. Seuss Enterprises, which owns the Grinch and Max.
+This is a free, fan-made project. It is not affiliated with or endorsed by Dr. Seuss Enterprises, which owns the Grinch and Max. The characters and places of Emberhold were made up for this game.

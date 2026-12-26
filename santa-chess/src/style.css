@@ -1,6 +1,7 @@
 :root{
   --night:#1a1733;--veil:rgba(24,20,48,.82);--paper:#fbeed6;--paper2:#f0dcb8;--ink:#3b1a14;--soft:#7a5140;
   --berry:#b8141d;--berry2:#8c0d15;--grinch:#6fa51c;--holly:#1b7a45;--gold:#ffd06a;--cream:#fff4e2;
+  --shade:20,16,42;--one:var(--berry);--two:var(--grinch);
   --head:"Sansita Swashed Variable","Sansita",Georgia,serif;--text:"Sansita","Trebuchet MS",sans-serif;
   --l:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right));--t:max(14px,env(safe-area-inset-top));--b:max(12px,env(safe-area-inset-bottom));
   color-scheme:light;
@@ -24,7 +25,7 @@ button:disabled{cursor:default}
 /* ---------- Start screen ---------- */
 #menu{position:fixed;left:0;top:0;bottom:0;width:min(640px,100%);padding:var(--t) 28px var(--b) max(clamp(24px,5vw,72px),var(--l));display:flex;flex-direction:column;justify-content:safe center;overflow-y:auto;pointer-events:none}
 #menu>*{pointer-events:auto}
-#menu::before{content:"";position:fixed;inset:0 auto 0 0;width:min(860px,100%);z-index:-1;background:linear-gradient(90deg,rgba(20,16,42,.86),rgba(20,16,42,.62) 45%,transparent);pointer-events:none}
+#menu::before{content:"";position:fixed;inset:0 auto 0 0;width:min(860px,100%);z-index:-1;background:linear-gradient(90deg,rgba(var(--shade),.86),rgba(var(--shade),.62) 45%,transparent);pointer-events:none}
 h1{font:800 clamp(50px,7.200vw,92px)/.95 var(--head);letter-spacing:-.01em;color:var(--cream);text-shadow:0 3px 0 var(--berry),0 6px 24px rgba(0,0,0,.5)}
 .lead{margin:14px 0 26px;font-size:20px;max-width:24em;text-wrap:balance}
 #form{display:grid;gap:18px;justify-items:start}
@@ -47,8 +48,8 @@ legend{font-weight:700;margin-bottom:7px}
 /* ---------- Gift tags for the two players ---------- */
 .tag{position:fixed;left:var(--l);z-index:3;display:flex;align-items:center;gap:8px;min-width:190px;max-width:270px;padding:6px 16px 7px 30px;background:var(--paper);color:var(--ink);clip-path:polygon(18px 0,100% 0,100% 100%,18px 100%,0 calc(100% - 18px),0 18px);transition:background .25s}
 .tag::before{content:"";position:absolute;left:11px;top:50%;width:11px;height:11px;margin-top:-5.500px;border-radius:50%;background:#372f57}
-.tag::after{content:"";position:absolute;right:0;top:0;bottom:0;width:7px;background:var(--berry)}
-.tag[data-team=green]::after{background:var(--grinch)}
+.tag::after{content:"";position:absolute;right:0;top:0;bottom:0;width:7px;background:var(--one)}
+.tag[data-team=two]::after{background:var(--two)}
 .tag:not(.turn){background:#cdbfae}
 .tag .face{width:52px;height:52px;flex:none}
 .tag .nm{display:block;font:700 19px/1.15 var(--head)}
@@ -95,7 +96,7 @@ h2{font:700 26px/1.15 var(--head)}
 #over .go{justify-content:center}#over .second:hover{background:var(--paper2)}
 @keyframes up{from{opacity:0;transform:translateY(40px)}}
 dialog{padding:0;border:0;border-radius:16px;background:var(--paper);color:var(--ink);max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-shadow:0 20px 70px rgba(0,0,0,.6)}
-dialog::backdrop{background:rgba(16,12,36,.6)}
+dialog::backdrop{background:rgba(var(--shade),.66)}
 #promo{padding:20px 22px 22px;text-align:center}
 #promoRow{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
 #promoRow button{display:grid;justify-items:center;width:124px;padding:8px 6px 12px;border-radius:12px;line-height:1.25}
@@ -110,8 +111,9 @@ dialog::backdrop{background:rgba(16,12,36,.6)}
 
 /* ---------- Upright phones ---------- */
 @media (max-aspect-ratio:21/20){
-  #menu{top:auto;bottom:0;width:100%;max-height:100%;padding:16px 20px calc(var(--b) + 10px);justify-content:flex-end}
-  #menu::before{inset:auto 0 0 0;width:100%;height:84%;background:linear-gradient(0deg,rgba(20,16,42,.94) 45%,rgba(20,16,42,.7) 72%,transparent)}
+  #menu{top:auto;bottom:0;width:100%;max-height:100%;padding:16px 20px calc(var(--b) + 10px);justify-content:flex-start}
+  #menu h1{margin-top:auto}
+  #menu::before{inset:auto 0 0 0;width:100%;height:84%;background:linear-gradient(0deg,rgba(var(--shade),.94) 45%,rgba(var(--shade),.7) 72%,transparent)}
   h1{font-size:clamp(46px,15vw,84px)}.lead{margin:8px 0 18px;font-size:18px}#form{gap:14px}
   .opts span{padding:8px 13px 9px}
   .tag{min-width:0;max-width:calc(100% - 32px)}.tag .face{width:44px;height:44px}
@@ -131,3 +133,69 @@ dialog::backdrop{background:rgba(16,12,36,.6)}
 }
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 body:has(#over:not([hidden])) #bar{visibility:hidden}
+
+/* ---------- Waterloo: a general's dispatch instead of gift tags ---------- */
+[data-theme=war]{
+  --night:#15110e;--veil:rgba(26,20,16,.86);--shade:20,15,12;--paper:#e9dfc6;--paper2:#d3c4a0;--ink:#241a13;--soft:#6a553f;
+  --berry:#9c1c28;--berry2:#6a0f18;--holly:#2c5a34;--gold:#eebb5b;--cream:#f4ead4;--one:#2f62cc;--two:#cf2a2c;
+  --head:"Bodoni Moda Variable","Didot","Bodoni MT",Georgia,serif;--text:"Libre Caslon Text",Georgia,serif;font-size:16px;
+}
+[data-theme=war] h1{font-weight:700;letter-spacing:-.025em;text-shadow:0 3px 22px rgba(0,0,0,.6)}
+[data-theme=war] h2{font-weight:700;letter-spacing:-.01em}
+[data-theme=war] .lead{font-size:18px}
+[data-theme=war] .main,[data-theme=war] .second,[data-theme=war] .opts span,[data-theme=war] #toast,[data-theme=war] #hoho,[data-theme=war] #status{border-radius:3px}
+[data-theme=war] .main{font-size:19px}[data-theme=war] .main:hover{background:#b02331}
+[data-theme=war] .btns,[data-theme=war] .btns button,[data-theme=war] #panel,[data-theme=war] #over,[data-theme=war] dialog,[data-theme=war] #promoRow button{border-radius:4px}
+[data-theme=war] .tag{clip-path:none;padding-left:14px;border-radius:3px;outline:1px solid rgba(36,26,19,.55);outline-offset:-5px}
+[data-theme=war] .tag::before{display:none}
+[data-theme=war] .tag:not(.turn){background:#b9ac90}
+[data-theme=war] .tag .nm{font-weight:700;font-size:20px}[data-theme=war] .tag .who{font-size:13px}
+[data-theme=war] .btns button{font-size:12.500px}
+[data-theme=war] #hoho{font-style:normal;font-weight:700}
+@media (max-aspect-ratio:21/20){[data-theme=war] .btns button{font-size:11px}[data-theme=war] h1{font-size:clamp(44px,16vw,84px)}[data-theme=war] .opts span{font-size:15px;padding:8px 11px 9px}}
+@media (max-height:520px) and (min-aspect-ratio:21/20){[data-theme=war] h1{font-size:42px}[data-theme=war] .btns button{font-size:11px}[data-theme=war] .tag .nm{font-size:15px}}
+[data-theme=war] #over .main,[data-theme=war] #over .second{padding:12px 16px 13px;font-size:16px}[data-theme=war] #over .go{gap:9px}
+/* ---------- Ragnarok: planks cut with an axe, bone and iron ---------- */
+[data-theme=norse]{
+  --night:#0b151c;--veil:rgba(12,24,32,.86);--shade:8,18,26;--paper:#e6e3d6;--paper2:#cbc9b8;--ink:#17222a;--soft:#4c5d66;
+  --berry:#a8321c;--berry2:#6b1c0e;--holly:#12695a;--gold:#f0b64c;--cream:#f1ead8;--one:#d8541c;--two:#12a88a;
+  --head:"Alegreya",Georgia,serif;--text:"Alegreya",Georgia,serif;font-size:18px;
+  --cut:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+}
+[data-theme=norse] h1{font-family:"Metamorphous",Georgia,serif;font-weight:400;font-size:clamp(46px,6.200vw,84px);letter-spacing:-.01em;text-shadow:0 2px 0 #6b1c0e,0 4px 26px rgba(0,0,0,.7)}
+[data-theme=norse] h2,[data-theme=norse] #toast,[data-theme=norse] #hoho,[data-theme=norse] .tag .nm{font-weight:700}
+[data-theme=norse] .lead{font-size:20px;line-height:1.3}
+[data-theme=norse] .main,[data-theme=norse] .opts span,[data-theme=norse] #toast,[data-theme=norse] #status{border-radius:0;clip-path:var(--cut)}
+[data-theme=norse] .main{font-size:22px;box-shadow:inset 0 -4px 0 var(--berry2)}[data-theme=norse] .main:hover{background:#c23c22}[data-theme=norse] .main:active{box-shadow:inset 0 -1px 0 var(--berry2)}
+[data-theme=norse] .second,[data-theme=norse] .btns,[data-theme=norse] .btns button,[data-theme=norse] #panel,[data-theme=norse] #over,[data-theme=norse] dialog,[data-theme=norse] #promoRow button,[data-theme=norse] #hoho{border-radius:3px}
+[data-theme=norse] :focus-visible,[data-theme=norse] .opts input:focus-visible+span{outline-offset:-3px}
+[data-theme=norse] .tag{padding-left:16px;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+[data-theme=norse] .tag::before{display:none}[data-theme=norse] .tag:not(.turn){background:#a9afa9}[data-theme=norse] .tag:not(.turn) .who{color:#33434b}
+[data-theme=norse] .tag .who{font-size:15px}[data-theme=norse] #moves,[data-theme=norse] .got{font-variant-numeric:lining-nums}
+@media (max-aspect-ratio:21/20){[data-theme=norse] h1{font-size:clamp(40px,13.500vw,76px)}}
+@media (max-height:520px) and (min-aspect-ratio:21/20){[data-theme=norse] h1{font-size:38px}[data-theme=norse] .tag .nm{font-size:15px}}
+/* ---------- Emberhold: parchment, night-blue steel and beaten gold ---------- */
+[data-theme=orcs]{
+  --night:#120d1f;--veil:rgba(20,13,36,.88);--shade:15,9,30;--paper:#efe1c0;--paper2:#d8c59b;--ink:#2a1a14;--soft:#6a5140;
+  --berry:#c2491a;--berry2:#6d1f0c;--holly:#1f5fae;--gold:#f4b93e;--cream:#f8ecd2;--one:#2f74e0;--two:#58a818;
+  --head:"Grenze Gotisch Variable","Grenze Gotisch",Georgia,serif;--text:"Grenze",Georgia,serif;font-size:18px;
+}
+[data-theme=orcs] h1{text-shadow:none;font-weight:760;font-size:clamp(58px,7.600vw,108px);line-height:.86;letter-spacing:-.005em;color:#ffd67a;background:linear-gradient(#fff3c4 12%,#f7bd45 48%,#b4601c 82%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 0 #3a1408) drop-shadow(0 5px 14px rgba(0,0,0,.75))}
+[data-theme=orcs] h2,[data-theme=orcs] #toast,[data-theme=orcs] #hoho{font-weight:680}[data-theme=orcs] .tag .nm{font-weight:640}
+[data-theme=orcs] .lead{font-size:20px;line-height:1.28}
+[data-theme=orcs] .main,[data-theme=orcs] .opts span,[data-theme=orcs] #toast,[data-theme=orcs] #status{border-radius:3px}
+[data-theme=orcs] .opts input:checked+span{background:linear-gradient(#ffe09a,#e9a52c);border-color:#fff0c2;color:#2a1408}
+[data-theme=orcs] .main{font-size:23px;font-weight:700;background:linear-gradient(#e8692a,#a92f0f);border:2px solid #f4b93e;box-shadow:inset 0 1px 0 rgba(255,236,190,.55),inset 0 -4px 0 rgba(70,14,4,.6)}[data-theme=orcs] .main:hover{background:linear-gradient(#f57d38,#bf3a14)}[data-theme=orcs] .main:active{box-shadow:inset 0 -1px 0 rgba(70,14,4,.6)}
+[data-theme=orcs] .second,[data-theme=orcs] .btns,[data-theme=orcs] .btns button,[data-theme=orcs] #panel,[data-theme=orcs] #over,[data-theme=orcs] dialog,[data-theme=orcs] #promoRow button,[data-theme=orcs] #hoho{border-radius:4px}
+[data-theme=orcs] #panel,[data-theme=orcs] #over,[data-theme=orcs] dialog{border:2px solid #b27a2a;box-shadow:inset 0 0 0 1px #fff1cc,0 14px 44px rgba(0,0,0,.55)}[data-theme=orcs] .btns{border:1px solid #8a6330}
+[data-theme=orcs] .tag{border:2px solid #b27a2a;border-radius:4px}[data-theme=orcs] .tag .who{font-size:15px}[data-theme=orcs] #moves,[data-theme=orcs] .got{font-variant-numeric:lining-nums}
+[data-theme=orcs] .tag .nm{white-space:nowrap}
+@media (max-aspect-ratio:21/20){[data-theme=orcs] h1{font-size:clamp(54px,18.500vw,104px)}}
+@media (max-width:420px),(max-height:640px){[data-theme=orcs]{font-size:16.500px}[data-theme=orcs] .lead{font-size:18px}}
+@media (max-height:520px) and (min-aspect-ratio:21/20){[data-theme=orcs] h1{font-size:46px}[data-theme=orcs] .tag .nm{font-size:15px}}
+/* Short, wide windows: the choices go side by side so Start stays in view. */
+@media (max-height:660px) and (min-aspect-ratio:21/20){#menu{width:min(780px,100%)}#form{grid-template-columns:auto auto;gap:14px 34px;align-items:end}#form .go{grid-column:1}#form .link{justify-self:start}}
+@media (max-height:420px) and (min-aspect-ratio:21/20){.lead{display:none}h1{margin-bottom:10px}}
+/* Four battles to choose from: smaller choices on small phones, so they stay on one line. */
+@media (max-width:420px),(max-height:640px) and (min-aspect-ratio:21/20){[data-theme] .opts{gap:6px}[data-theme] .opts span{padding:8px 10px 9px;font-size:14.500px}}
+@media (max-width:375px){[data-theme] .opts{gap:5px}[data-theme] .opts span{padding:8px 8px 9px;font-size:14px}}

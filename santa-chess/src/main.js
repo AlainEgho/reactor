@@ -1,27 +1,30 @@
 import * as THREE from 'three';
 import { Game, Search, choose, from, to, promo, flag, captured, isEp, isCastle, name, square, P, N, B, R, Q, K } from './engine.js';
 import { Stage, ease } from './stage.js';
-import { World, GROUND } from './world.js';
-import { makeBoard, Markers, SnowCover, ContactShadows, Trail, at, squareAt } from './board.js';
+import { GROUND } from './world.js';
+import { Markers, SnowCover, ContactShadows, Trail, at, squareAt } from './board.js';
 import { walk, walkTime } from './walk.js';
-import { twinkle } from './kit.js';
-import { makePiece, warmUp, portraits, HEIGHT, WHO, CHESS } from './pieces.js';
+import { twinkle, blow } from './kit.js';
+import { makePiece, joint, unjoint, useBases, usePieces, warmUp, portraits, CHESS } from './pieces.js';
+import { THEMES } from './themes.js';
+import { flourish, ready, duel, bombard } from './fight.js';
+import { Rest } from './rest.js';
 import { sound } from './sound.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const TEAM = { 1: 'Santa', [-1]: 'The Grinch' };
 const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
-const SNOW = ['#ffffff', '#dcebff', '#ffffff'], PARTY = ['#ffd45a', '#ff4a3d', '#3ddc84', '#6fb8ff', '#ffffff'];
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem('sleighmate:' + k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem('sleighmate:' + k, JSON.stringify(v)); } catch { /* private window: play on without saving */ } },
 };
 
-const SIZE = 1.1, PILE = .76, TRACK = { 1: '#d2322c', [-1]: '#5f9a1c' };
+const SIZE = 1.1, PILE = .76;
+let T = null;                  // the theme in play, from themes.js
 let stage, world, marks, pics, cover, shade, trail;
 let game = new Game(), cfg = { mode: 'ai', level: 'easy', human: 1 };
 let phase = 'menu';            // menu | play | over
+let restand = false;            // the bases were switched while a piece was moving
 let busy = false, turnId = 0, view = 1, sel = -1, legal = [], hover = -1, cursor = -1, hint = null, over = null;
 const men = new Map();         // square -> mesh
 const pile = [];               // captured meshes, in order
@@ -44,6 +47,27 @@ const ai = {
   },
 };
 
+// ---------- Christmas, Waterloo or Ragnarok ----------
+const sets = {}; // each world is built the first time it is wanted, then kept
+function useTheme(id) {
+  if (!THEMES[id]) id = 'xmas'; if (T?.id === id) return;
+  if (T) stage.scene.remove(sets[T.id].root);
+  T = THEMES[id]; usePieces(T.pieces);
+  const s = sets[id] ||= (() => { const root = new THREE.Group(), w = new T.World(calm); root.add(w.scene, T.board(w)); return { root, world: w, cover: T.makeCover ? T.makeCover(root) : new SnowCover(root, T.cover), pics: portraits() }; })();
+  stage.scene.add(s.root); stage.scene.fog = s.world.fog; ({ world, cover, pics } = s); world.boom = (k, v) => { if (phase !== 'menu') sound.play(k, v); };
+  world.eye = () => ({ az: stage.at.az, tall: portrait() }); world.order = (what, side) => { if (phase === 'play') rest.order(what, side); };
+  sound.id = id; sound.setMusic(sound.music); jolly = null; $('hoho').classList.remove('on');
+  document.body.dataset.theme = id; document.title = T.page; $('title').textContent = T.title; $('lead').textContent = T.lead; $('promoT').textContent = T.promo;
+  for (const side of [1, -1]) $('side' + side).textContent = T.pick[side];
+  const el = $('form').querySelector(`[name=theme][value=${id}]`); if (el) el.checked = true;
+  castRows(); if (stage.started && !calm) warmUp();
+}
+// Building a world takes a moment, so say so before the page goes quiet.
+async function switchTheme(id) {
+  const box = $('loading'); if (!sets[id]) { box.firstElementChild.textContent = THEMES[id].loading; document.body.classList.remove('ready'); await new Promise(r => setTimeout(r, 420)); }
+  useTheme(id); if (phase === 'menu') menuView(); sync(); paint(); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
+}
+
 // ---------- Pieces on the board ----------
 const facing = p => (p > 0 ? Math.PI : 0) + (Math.abs(p) === N ? .55 : 0);
 function rudolph() { // the reindeer that starts on g1 keeps the red nose
@@ -55,13 +79,14 @@ function pilePlace(mesh, p, n) {
   return new THREE.Vector3(side * (6.15 + Math.floor(n / 8) * .72), GROUND + .02, side * (4.0 - (n % 8) * .66));
 }
 function put(sq, p) {
-  const m = makePiece(p, Math.abs(p) === N && sq === rudolph()); m.userData.p = p; m.position.copy(at(sq)); m.rotation.y = facing(p); m.scale.setScalar(SIZE); stage.scene.add(m); men.set(sq, m); return m;
+  const m = makePiece(p, Math.abs(p) === N && sq === rudolph()); m.userData.p = p; m.userData.at = at(sq); m.position.copy(at(sq)); m.rotation.y = facing(p); m.scale.setScalar(SIZE); stage.scene.add(m); men.set(sq, m); return m;
 }
 function taken() { // piece codes captured so far, in order
   const g = new Game(); return game.moves.flatMap(m => { const s = g.pos.side; g.pos.make(m); return captured(m) ? [-s * captured(m)] : []; });
 }
+const rest = new Rest({ S: SIZE, facing, theme: () => T.id, world: () => world, dust: () => T.dust, party: () => T.party, smoke: side => T.smoke[side], say: (k, v) => { if (phase === 'play') sound.play(k, v); }, home: m => [m.userData.at.x, m.userData.at.z] });
 function sync() {
-  stage.settle(); for (const m of [...men.values(), ...pile]) stage.scene.remove(m); men.clear(); pile.length = 0;
+  rest.clear(); stage.settle(); for (const m of [...men.values(), ...pile]) stage.scene.remove(m); men.clear(); pile.length = 0;
   for (let s = 0; s < 120; s++) if (!(s & 0x88) && game.pos.b[s]) put(s, game.pos.b[s]);
   const n = { 1: 0, [-1]: 0 };
   for (const p of taken()) { const m = makePiece(p); m.userData.p = p; m.position.copy(pilePlace(m, p, n[Math.sign(p)]++)); stage.scene.add(m); pile.push(m); }
@@ -75,48 +100,65 @@ function hop(mesh, target, { sec = .42, h = .5, e = ease.inOut } = {}) {
     if (t >= 1) mesh.rotation.set(0, ry, 0);
   }, e);
 }
-let jolly = null; // Santa, while he is laughing
+// Whatever a piece was doing with its hands, it stops.
+function settleDown(m) { const y = m.position.y; rest.stop(m); m.position.y = y > .15 ? y : m.position.y; if (m.userData.ready) { unjoint(m); m.userData.ready = false; m.userData.held = 0; } }
+let jolly = null; // a king with something to say, while he says it
 const mouth = m => new THREE.Vector3(0, 1.05 * SIZE, 0).applyEuler(m.rotation).add(m.position);
 const isKnight = m => { const d = Math.abs(from(m) - to(m)); return [14, 18, 31, 33].includes(d); };
 // The last move of each side stays drawn on the board; the older one is fainter.
 function trails() {
   const L = game.moves, n = L.length; if (!n) { trail.hide(0); trail.hide(1); return; }
-  const m = L[n - 1]; trail.show(0, from(m), to(m), { color: TRACK[-game.pos.side], knight: isKnight(m) }); if (n > 1) oldTrail(); else trail.hide(1);
+  const m = L[n - 1]; trail.show(0, from(m), to(m), { color: T.track[-game.pos.side], knight: isKnight(m) }); if (n > 1) oldTrail(); else trail.hide(1);
 }
-function oldTrail() { const m = game.moves[game.moves.length - 2]; trail.show(1, from(m), to(m), { color: TRACK[game.pos.side], opacity: .6, knight: isKnight(m) }); }
+function oldTrail() { const m = game.moves[game.moves.length - 2]; trail.show(1, from(m), to(m), { color: T.track[game.pos.side], opacity: .6, knight: isKnight(m) }); }
 async function showMove(m, side, dropped) {
   const f = from(m), t = to(m), mesh = men.get(f), type = Math.abs(mesh.userData.p), far = at(f).distanceTo(at(t));
-  men.delete(f);
+  men.delete(f); const id = turnId, gone = () => id !== turnId; // an undo in the middle has already put the board right
   const capSq = isEp(m) ? t - 16 * side : t, victim = captured(m) ? men.get(capSq) : null; if (victim) men.delete(capSq);
   men.set(t, mesh);
-  if (type === N) { sound.play('gallop'); sound.play(side > 0 ? 'deer' : 'bark'); }
-  if (type === K && side > 0) { sound.play('hoho'); jolly = { mesh, left: 1.7 }; $('hoho').classList.add('on'); }
-  const dist = far, sec = dropped ? .14 : stage.calm ? .16 : walkTime(type, dist), tint = TRACK[side], step = (n, p, dir, kind) => {
-    cover.print(p.x, p.z, dir, kind, n); if (!stage.calm) world.burst(p.clone().setY(.03), SNOW, type === R || type === N ? 12 : 5, .32);
-    if (type !== N) sound.play('step');
-    if (type === R) for (let i = 0; i < 4; i++) world.puff(mouth(mesh), { size: .24, alpha: .85, rise: .8, life: 1.5, color: side > 0 ? '#c9c6d6' : '#8fb45c' });
-  };
-  const show = u => trail.show(0, f, t, { color: tint, frac: u, knight: type === N }); if (game.moves.length > 1) oldTrail();
-  let going;
-  if (dropped) { going = hop(mesh, at(t), { sec, h: .04 }).then(() => show(1)); step(1, at(t), at(t).sub(at(f)).normalize(), type === N ? 'hooves' : 'box'); }
-  else going = walk(stage, mesh, type, at(t), { sec, pounce: !!victim, step, frame: show });
-  if (victim) {
-    await stage.wait(sec * (type === N ? .74 : .8));
-    sound.play('take'); world.burst(at(capSq), SNOW, 46, 1.1);
+  const fling = () => {
+    unjoint(victim); sound.play('take', side); world.struck?.(at(capSq), side); world.burst(at(capSq), T.dust, 46, 1.1);
     const p = victim.userData.p, n = pile.filter(x => Math.sign(x.userData.p) === Math.sign(p)).length; pile.push(victim);
     const a = victim.position.clone(), ry = victim.rotation.y, end = pilePlace(victim, p, n); victim.scale.setScalar(SIZE); victim.rotation.y = ry;
     stage.tween(.9, u => {
       victim.position.lerpVectors(a, end, u); victim.position.y += Math.sin(Math.PI * u) * 2.2; victim.scale.setScalar(SIZE + (PILE - SIZE) * u);
       victim.rotation.set(Math.sin(Math.PI * u) * 1.2, ry + u * Math.PI * 2, 0);
     }, ease.out);
-  }
-  let tower; if (isCastle(m)) { const k = flag(m) === 3, rf = k ? t + 1 : t - 2, rt = k ? t - 1 : t + 1, rm = men.get(rf); men.delete(rf); men.set(rt, rm); await stage.wait(sec * .5); tower = hop(rm, at(rt), { sec: .6, h: 1.5 }); }
-  await going; await tower;
+  };
+  for (const x of [mesh, victim, isCastle(m) && men.get(flag(m) === 3 ? t + 1 : t - 2)]) if (x) settleDown(x);
+  mesh.userData.at = at(t);
+  if (type === N) { sound.play('gallop', side); sound.play(T.gallop[side]); }
+  const cry = type === K && T.cry[side]; if (cry) { sound.play(cry.sound); jolly = { mesh, left: cry.for }; $('hoho').textContent = cry.text; $('hoho').classList.add('on'); }
+  const dist = far, sec = dropped ? .14 : stage.calm ? .16 : walkTime(type, dist), tint = T.track[side], step = (n, p, dir, kind) => {
+    cover.print(p.x, p.z, dir, kind, n, side); if (!stage.calm) world.burst(p.clone().setY(.03), T.dust, type === R || type === N ? 12 : 5, .32);
+    const own = T.stepSound?.[type]; if (type !== N && !(own && n % 3 !== 1)) sound.play(own?.[side] || own || 'step', own?.[side] ? .4 : 1);
+    if (type === R && T.chimneys) for (let i = 0; i < 4; i++) world.puff(mouth(mesh), { size: .24, alpha: .85, rise: .8, life: 1.5, color: T.smoke[side] });
+  };
+  const show = u => trail.show(0, f, t, { color: tint, frac: u, knight: type === N }); if (game.moves.length > 1) oldTrail();
+  const goal = at(t), foe = victim && at(capSq), way = (foe || goal).clone().sub(at(f)).normalize(), gun = type === R && T.guns, home = facing(mesh.userData.p), fight = victim && !stage.calm;
+  const act = flourish({ id: T.id, stage, world, sound, mesh, dir: way, party: T.party }), stroll = { step, gait: T.gait, rest: home }; let going;
+  if (fight && gun) { // a gun opens fire from where it stands, then rolls forward
+    if (dropped) { await hop(mesh, at(f), { sec: .16, h: .1 }); if (gone()) return; }
+    await bombard({ id: T.id, stage, world, sound, mesh, foe: victim, dust: T.dust }); if (gone()) return; fling();
+    going = walk(stage, mesh, type, goal, { ...stroll, sec, frame: show });
+  } else if (fight) { // everyone else runs up, fights for a second, and steps onto the square
+    const wide = q => q === P ? .36 : q === N ? .5 : .42, stand = foe.clone().addScaledVector(way, -Math.min(at(f).distanceTo(foe) * .94, wide(type) + wide(Math.abs(victim.userData.p))));
+    if (dropped) await hop(mesh, stand, { sec: .16, h: .1 }); else await walk(stage, mesh, type, stand, { ...stroll, sec: Math.max(.34, sec * .8), stay: true, frame: u => show(u * .8) });
+    if (gone()) return; await duel({ id: T.id, stage, world, sound, mesh, foe: victim, dust: T.dust }); if (gone()) return; fling();
+    const a = mesh.position.clone(), ry = mesh.rotation.y, d = ((home - ry + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; unjoint(mesh); mesh.scale.setScalar(SIZE);
+    going = stage.tween(.34, u => { mesh.position.lerpVectors(a, goal, u); mesh.position.y = Math.sin(Math.PI * u) * .16; mesh.rotation.set(0, ry + d * u, 0); show(.8 + u * .2); });
+  } else if (dropped) { // put down by hand: the flourish happens on the spot
+    step(1, goal, way, type === N ? 'hooves' : type === P && !T.gait[P] ? 'box' : 'boots');
+    going = hop(mesh, goal, { sec, h: .04 }).then(async () => { show(1); if (gone() || stage.calm) return; const l = joint(mesh), ry = mesh.rotation.y; await stage.tween(.7, u => { act(u, u, l); if (gun) { mesh.position.copy(goal).addScaledVector(way, -Math.max(0, 1 - u * 4.5) * .14); mesh.rotation.set(0, ry, 0); } }, u => u); unjoint(mesh); });
+  } else going = walk(stage, mesh, type, goal, { ...stroll, sec, pounce: !!victim, frame: (u, k, l) => { show(u); act(u, k, l); } });
+  if (victim && !fight) { await stage.wait(sec * .8); if (gone()) return; fling(); }
+  let tower; if (isCastle(m)) { const k = flag(m) === 3, rf = k ? t + 1 : t - 2, rt = k ? t - 1 : t + 1, rm = men.get(rf); men.delete(rf); men.set(rt, rm); rm.userData.at = at(rt); await stage.wait(sec * .5); if (gone()) return; tower = hop(rm, at(rt), { sec: .6, h: 1.5 }); }
+  await going; await tower; if (gone()) return;
   if (!victim) sound.play('move');
-  world.burst(at(t), SNOW, type === N ? 22 : 8, .45);
+  world.burst(at(t), T.dust, type === N ? 22 : 8, .45);
   if (promo(m)) {
-    sound.play('gift'); world.burst(at(t), PARTY, 80, 1.5);
-    await stage.tween(.2, u => mesh.scale.set(SIZE * (1 + u * .25), SIZE * (1 - u * .8), SIZE * (1 + u * .25))); stage.scene.remove(mesh);
+    sound.play('gift'); world.burst(at(t), T.party, 80, 1.5);
+    await stage.tween(.2, u => mesh.scale.set(SIZE * (1 + u * .25), SIZE * (1 - u * .8), SIZE * (1 + u * .25))); if (gone()) return; stage.scene.remove(mesh);
     const nu = put(t, promo(m) * side); nu.scale.setScalar(.01); await stage.tween(.5, u => nu.scale.setScalar(Math.max(.01, u * SIZE)), ease.back);
   }
 }
@@ -132,10 +174,10 @@ async function play(m, dropped = false) {
   save(); paint(); hud();
   await showMove(m, side, dropped);
   if (id !== turnId) return;
-  busy = false; over = game.result(); paint(); hud();
+  busy = false; if (restand) { restand = false; sync(); } over = game.result(); paint(); hud();
   if (over) return finish();
   if (game.pos.inCheck()) { sound.play('check'); toast('Check!'); }
-  say(`${TEAM[side]}: ${spoken(m, side)}${game.pos.inCheck() ? ', check' : ''}.`);
+  say(`${T.team[side]}: ${spoken(m, side)}${game.pos.inCheck() ? ', check' : ''}.`);
   if (cfg.mode === 'two') { await stage.wait(.45); if (id === turnId) { view = game.pos.side; home(); hud(); } } else think();
 }
 async function think() {
@@ -145,26 +187,26 @@ async function think() {
   if (id === turnId && phase === 'play') play(m);
 }
 function spoken(m, side) {
-  const p = Math.abs(game.pos.b[to(m)]), w = WHO[side];
+  const p = Math.abs(game.pos.b[to(m)]), w = T.pieces.who[side];
   if (isCastle(m)) return `${w[K]} castles`;
-  if (promo(m)) return `The present opens into ${w[promo(m)]} on ${name(to(m))}`;
+  if (promo(m)) return `${T.opens(w[promo(m)])} on ${name(to(m))}`;
   return `${w[p]} ${captured(m) ? 'takes on' : 'to'} ${name(to(m))}`;
 }
 function finish() {
-  const w = over.winner, id = turnId; clearSel(); phase = 'over'; store.set('game', null);
+  const w = over.winner, id = turnId; clearSel(); rest.clear(); for (const m of men.values()) settleDown(m); phase = 'over'; store.set('game', null);
   const youWon = cfg.mode === 'two' ? w : w === cfg.human;
   if (w) {
     const king = men.get(game.pos.king[w > 0 ? 1 : 0]), ry = king.rotation.y;
-    stage.wait(.35).then(() => stage.tween(1.0, t => { king.rotation.set(0, ry, t * 1.42); king.position.y = Math.sin(Math.min(1, t) * Math.PI / 2) * .33; }, ease.bounce)).then(() => world.burst(king.position, SNOW, 50, 1));
+    stage.wait(.35).then(() => stage.tween(1.0, t => { king.rotation.set(0, ry, t * 1.42); king.position.y = Math.sin(Math.min(1, t) * Math.PI / 2) * .33; }, ease.bounce)).then(() => world.burst(king.position, T.dust, 50, 1));
     let n = 0; for (const m of men.values()) if (Math.sign(m.userData.p) === w) { const p = m.position.clone(), d = n++ * .07; stage.wait(.9 + d).then(async () => { for (let i = 0; i < 4 && id === turnId; i++) await hop(m, p, { sec: .42, h: .55 }); }); }
-    for (let i = 0; i < 6; i++) stage.wait(.8 + i * .45).then(() => id === turnId && world.burst(new THREE.Vector3((i % 3 - 1) * 3, 1.5, (i % 2 - .5) * 5), PARTY, 60, 1.7, 5));
-    world.flySleigh(true);
+    for (let i = 0; i < 6; i++) stage.wait(.8 + i * .45).then(() => id === turnId && world.burst(new THREE.Vector3((i % 3 - 1) * 3, 1.5, (i % 2 - .5) * 5), T.party, 60, 1.7, 5));
+    world.parade(true, w);
   }
-  sound.play(youWon ? 'win' : w ? 'lose' : 'check');
-  const why = { stalemate: `${TEAM[game.pos.side]} has no legal move but is not in check.`, repetition: 'The same position came up three times.', fifty: 'Fifty moves each without a capture or a present moving.', material: 'Neither side has enough pieces left to win.' };
+  sound.play(youWon ? 'win' : w ? 'lose' : 'check', w);
+  const why = { stalemate: `${T.team[game.pos.side]} has no legal move but is not in check.`, repetition: 'The same position came up three times.', fifty: T.fifty, material: 'Neither side has enough pieces left to win.' };
   const n = Math.ceil(game.moves.length / 2);
-  $('overTitle').textContent = w ? 'Sleighmate!' : 'A draw';
-  $('overText').textContent = w ? `${TEAM[w]} wins in ${n} ${n === 1 ? 'move' : 'moves'}.` + (cfg.mode === 'ai' ? (youWon ? ' You beat the computer on ' : ' The computer wins on ') + LEVEL[cfg.level] + '.' : '') : why[over.reason];
+  $('overTitle').textContent = w ? T.win : 'A draw';
+  $('overText').textContent = w ? `${T.team[w]} wins in ${n} ${n === 1 ? 'move' : 'moves'}.` + (cfg.mode === 'ai' ? (youWon ? ' You beat the computer on ' : ' The computer wins on ') + LEVEL[cfg.level] + '.' : '') : why[over.reason];
   $('overPic').src = pics[(w || 1) * K]; say($('overTitle').textContent + ' ' + $('overText').textContent);
   stage.wait(w ? 1.7 : .7).then(() => { if (id === turnId && phase === 'over') { $('over').hidden = false; $('again').focus({ preventScroll: true }); stage.cinema(undefined, { dist: 14.5, el: 24, y: .8 }); } });
 }
@@ -183,12 +225,12 @@ async function askHint() {
   const m = await ai.ask({ hint: true }); $('hint').disabled = false;
   if (id !== turnId || !mine()) return;
   hint = [from(m), to(m)]; clearSel(); paint(); hud();
-  toast(`Try ${WHO[game.pos.side][Math.abs(game.pos.b[from(m)])]}: ${name(from(m))} to ${name(to(m))}`, 3200);
+  toast(`Try ${T.pieces.who[game.pos.side][Math.abs(game.pos.b[from(m)])]}: ${name(from(m))} to ${name(to(m))}`, 3200);
 }
 
 // ---------- Picking and dragging ----------
 function clearSel() { sel = -1; legal = []; }
-function select(sq) { sel = sq; legal = game.pos.legal().filter(m => from(m) === sq); hint = null; sound.play('pick'); if (Math.abs(game.pos.b[sq]) === N) sound.play(game.pos.b[sq] > 0 ? 'snort' : 'woof'); paint(); }
+function select(sq) { sel = sq; legal = game.pos.legal().filter(m => from(m) === sq); hint = null; sound.play('pick'); if (Math.abs(game.pos.b[sq]) === N) sound.play(T.touch[Math.sign(game.pos.b[sq])]); paint(); }
 async function tryMove(sq, dropped) {
   const c = legal.filter(m => to(m) === sq); if (!c.length) return false;
   let m = c[0]; if (c.length > 1) { const id = turnId, t = await askPromo(game.pos.side); if (!t || id !== turnId) { if (men.get(sel)) men.get(sel).position.copy(at(sel)); return true; } m = c.find(x => promo(x) === t); }
@@ -197,7 +239,7 @@ async function tryMove(sq, dropped) {
 function askPromo(side) {
   const box = $('promo'), row = $('promoRow'); row.replaceChildren();
   return new Promise(done => {
-    for (const t of [Q, N, R, B]) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<img src="${pics[side * t]}" alt=""><b>${WHO[side][t]}</b><span>${CHESS[t]}</span>`; b.onclick = () => { box.onclose = null; box.close(); done(t); }; row.append(b); }
+    for (const t of [Q, N, R, B]) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<img src="${pics[side * t]}" alt=""><b>${T.pieces.who[side][t]}</b><span>${CHESS[t]}</span>`; b.onclick = () => { box.onclose = null; box.close(); done(t); }; row.append(b); }
     box.onclose = () => done(0); box.showModal();
   });
 }
@@ -207,7 +249,7 @@ function pick(x, y) { // a piece under the pointer wins over the square behind i
   aim(x, y); let best = -1, near = Infinity;
   // First what is really under the pointer, then a more forgiving outline for near misses.
   const seen = ray.intersectObjects([...men.values()], false)[0]; if (seen) for (const [s, m] of men) if (m === seen.object) { best = s; near = -1; }
-  for (const [s, m] of men) { const h = HEIGHT[Math.abs(m.userData.p)] * .92 * SIZE; cyl.scale.set(SIZE, h, SIZE); cyl.position.copy(at(s)).setY(h / 2); cyl.updateMatrixWorld(); const r = ray.intersectObject(cyl)[0]; if (r && r.distance < near) { near = r.distance; best = s; } }
+  for (const [s, m] of men) { const h = T.pieces.height[Math.abs(m.userData.p)] * .92 * SIZE; cyl.scale.set(SIZE, h, SIZE); cyl.position.copy(at(s)).setY(h / 2); cyl.updateMatrixWorld(); const r = ray.intersectObject(cyl)[0]; if (r && r.distance < near) { near = r.distance; best = s; } }
   const flat = ray.ray.intersectPlane(ground, hit) ? squareAt(hit.x, hit.z) : -1;
   if (sel >= 0) { const ok = s => s >= 0 && legal.some(m => to(m) === s); if (ok(best)) return best; if (best < 0 || best === sel) return flat; }
   return best >= 0 ? best : flat;
@@ -252,7 +294,7 @@ function wire(c) {
     if (step && phase === 'play') {
       e.preventDefault(); if (cursor < 0) cursor = sel >= 0 ? sel : view > 0 ? 0x14 : 0x64;
       else { const f = (cursor & 7) + step[0] * view, r = (cursor >> 4) + step[1] * view; if (f >= 0 && f < 8 && r >= 0 && r < 8) cursor = r * 16 + f; }
-      const p = game.pos.b[cursor]; say(name(cursor) + (p ? ', ' + TEAM[Math.sign(p)] + "'s " + CHESS[Math.abs(p)] : ', empty') + (legal.some(m => to(m) === cursor) ? ', can move here' : '')); paint();
+      const p = game.pos.b[cursor]; say(name(cursor) + (p ? ', ' + T.team[Math.sign(p)] + "'s " + CHESS[Math.abs(p)] : ', empty') + (legal.some(m => to(m) === cursor) ? ', can move here' : '')); paint();
     } else if ((e.key === 'Enter' || e.key === ' ') && cursor >= 0 && mine()) {
       e.preventDefault(); sound.wake(); if (sel >= 0 && legal.some(m => to(m) === cursor)) tryMove(cursor); else if (game.pos.b[cursor] * game.pos.side > 0) { sel === cursor ? clearSel() : select(cursor); paint(); }
     } else if (e.key === 'Escape') { clearSel(); cursor = -1; paint(); }
@@ -278,18 +320,19 @@ function toast(s, ms = 1500) { const t = $('toast'); t.textContent = s; t.classL
 const say = s => { $('live').textContent = s; };
 
 function hud(thinking = false) {
+  world.mood?.(game.pos.side, !over && game.pos.inCheck());
   const top = -view, got = taken(), VAL = [0, 1, 3, 3, 5, 9, 0]; let bal = 0; for (const p of got) bal -= Math.sign(p) * VAL[Math.abs(p)];
   for (const [id, side] of [['tagTop', top], ['tagBot', view]]) {
     const el = $(id), who = cfg.mode === 'two' ? '' : side === cfg.human ? 'You' : 'Computer, ' + LEVEL[cfg.level].toLowerCase();
-    el.dataset.team = side > 0 ? 'red' : 'green'; el.classList.toggle('turn', !over && game.pos.side === side);
-    el.querySelector('.face').src = pics[side > 0 ? 'santa' : 'grinch']; el.querySelector('.nm').textContent = TEAM[side]; el.querySelector('.who').textContent = who;
+    el.dataset.team = side > 0 ? 'one' : 'two'; el.classList.toggle('turn', !over && game.pos.side === side);
+    el.querySelector('.face').src = pics['face' + side]; el.querySelector('.nm').textContent = T.team[side]; el.querySelector('.who').textContent = who;
     const list = got.filter(p => Math.sign(p) === -side).sort((a, b) => Math.abs(b) - Math.abs(a)), box = el.querySelector('.got');
     const count = new Map(); for (const p of list) count.set(p, (count.get(p) || 0) + 1);
     box.replaceChildren(...[...count].map(([p, n]) => { const s = document.createElement('span'); s.innerHTML = `<img src="${pics[p]}" alt="${CHESS[Math.abs(p)]}">${n > 1 ? `<i>${n}</i>` : ''}`; return s; }));
     const lead = bal * side; if (lead > 0) { const b = document.createElement('b'); b.textContent = '+' + lead; b.title = 'Points ahead'; box.append(b); }
   }
   const side = game.pos.side;
-  $('status').textContent = over ? 'Game over' : thinking || (cfg.mode === 'ai' && side !== cfg.human) ? `${TEAM[side]} is thinking…` : (cfg.mode === 'two' ? `${TEAM[side]} to move` : 'Your move') + (!busy && game.pos.inCheck() ? ', you are in check' : '');
+  $('status').textContent = over ? 'Game over' : thinking || (cfg.mode === 'ai' && side !== cfg.human) ? `${T.team[side]} is thinking…` : (cfg.mode === 'two' ? `${T.team[side]} to move` : 'Your move') + (!busy && game.pos.inCheck() ? ', you are in check' : '');
   $('undo').disabled = !game.moves.length || (cfg.mode === 'ai' && cfg.human < 0 && game.moves.length < 2); $('hint').disabled = !mine();
   const ol = $('moves'); ol.replaceChildren();
   for (let i = 0; i < game.sans.length; i += 2) { const li = document.createElement('li'); for (const j of [i, i + 1]) { const s = document.createElement('span'); s.textContent = game.sans[j] || ''; if (j === game.sans.length - 1) s.className = 'now'; li.append(s); } ol.append(li); }
@@ -302,10 +345,11 @@ function show(p) {
 function toMenu() {
   turnId++; busy = false; clearSel(); hint = null; toggleList(false); show('menu');
   const s = store.get('game'); $('resume').hidden = !(s && s.moves?.length);
-  marks.group.visible = trail.group.visible = false; if (over) { game = new Game(); over = null; sync(); } stage.cinema(stage.at.az, { dist: 12.4, el: 13, y: 1.5 }); paint(); $('start').focus({ preventScroll: true });
+  marks.group.visible = trail.group.visible = false; if (over) { game = new Game(); over = null; sync(); } menuView(); paint(); $('start').focus({ preventScroll: true });
 }
+const menuView = () => stage.cinema(stage.at.az, { dist: 12.4, el: 13, y: 1.5, ...T.cine }); // the north is seen from lower down, for the sky
 function begin(moves, c) {
-  turnId++; busy = false; over = null; hint = null; cursor = -1; cfg = c; game = new Game(moves); clearSel(); marks.group.visible = trail.group.visible = true; if (!moves.length) cover.reset();
+  turnId++; busy = false; over = null; hint = null; cursor = -1; cfg = { theme: T.id, ...c }; useTheme(cfg.theme); game = new Game(moves); clearSel(); marks.group.visible = trail.group.visible = true; if (!moves.length) cover.reset();
   view = cfg.mode === 'two' ? game.pos.side : cfg.human; show('play'); sync(); hud(); home(); paint(); save(); $('board').focus({ preventScroll: true });
   over = game.result(); if (over) return finish();
   think();
@@ -315,56 +359,65 @@ function toggleList(on = !document.body.classList.contains('list')) { document.b
 function ui() {
   const form = $('form'), v = k => new FormData(form).get(k), last = store.get('cfg');
   if (last) for (const k of ['mode', 'level', 'side']) { const el = form.querySelector(`[name=${k}][value="${last[k]}"]`); if (el) el.checked = true; }
-  const flip = () => { for (const f of form.querySelectorAll('[data-ai]')) f.hidden = v('mode') !== 'ai'; }; form.onchange = flip; flip();
+  const flip = e => { if (e?.target.name === 'theme') { switchTheme(e.target.value); store.set('theme', e.target.value); } for (const f of form.querySelectorAll('[data-ai]')) f.hidden = v('mode') !== 'ai'; }; form.onchange = flip; flip();
   form.onsubmit = e => {
     e.preventDefault(); sound.wake(); if (musicOn) sound.setMusic(true);
     store.set('cfg', { mode: v('mode'), level: v('level'), side: v('side') });
-    begin([], { mode: v('mode'), level: v('level'), human: v('side') === 'grinch' ? -1 : v('side') === 'any' ? (Math.random() < .5 ? 1 : -1) : 1 });
+    begin([], { theme: v('theme'), mode: v('mode'), level: v('level'), human: v('side') === 'grinch' ? -1 : v('side') === 'any' ? (Math.random() < .5 ? 1 : -1) : 1 });
   };
-  $('resume').onclick = () => { sound.wake(); if (musicOn) sound.setMusic(true); const s = store.get('game'); try { begin(s.moves, s.cfg); } catch { store.set('game', null); $('resume').hidden = true; } };
+  $('resume').onclick = () => { sound.wake(); if (musicOn) sound.setMusic(true); const s = store.get('game'); try { begin(s.moves, { theme: 'xmas', ...s.cfg }); } catch { store.set('game', null); $('resume').hidden = true; } };
   let musicOn = store.get('music') === true; sound.on = store.get('sound') !== false;
   const lamps = () => { $('sound').setAttribute('aria-pressed', sound.on); $('music').setAttribute('aria-pressed', musicOn); };
   $('sound').onclick = () => { sound.wake(); sound.on = !sound.on; store.set('sound', sound.on); lamps(); sound.play('pick'); };
   $('music').onclick = () => { sound.wake(); musicOn = !musicOn; store.set('music', musicOn); sound.setMusic(musicOn); lamps(); }; lamps();
+  let standing = store.get('bases') !== false; const disc = () => $('bases').setAttribute('aria-pressed', standing); disc();
+  $('bases').onclick = () => { standing = !standing; store.set('bases', standing); useBases(standing); disc(); if (busy) restand = true; else { dropBack(); clearSel(); sync(); paint(); if (!calm) warmUp(); } sound.play('pick'); };
   $('undo').onclick = undo; $('hint').onclick = askHint; $('turn').onclick = () => { view = -view; home(); hud(); }; $('list').onclick = () => toggleList(); $('closeList').onclick = () => { toggleList(false); $('list').focus(); };
   $('home').onclick = toMenu; $('toMenu').onclick = toMenu; $('again').onclick = () => begin([], cfg.mode === 'ai' ? cfg : { ...cfg }); $('look').onclick = () => { $('over').hidden = true; home(); };
   $('who').onclick = $('who2').onclick = () => $('cast').showModal(); $('castClose').onclick = () => $('cast').close();
   $('cast').onclick = $('promo').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.close(); };
-  const NOTE = { [K]: 'One step any way. Lose him and the game is over.', [Q]: 'Any distance, any direction.', [R]: 'Any distance, straight.', [B]: 'Any distance, diagonally.', [N]: 'Leaps in an L, over anyone in the way.', [P]: 'One step forward, two on its first move. Takes diagonally. Opens on the far side.' };
-  $('castRows').innerHTML = [K, Q, R, B, N, P].map(t => `<li><img src="${pics[t]}" alt=""><img src="${pics[-t]}" alt=""><div><b>${CHESS[t]}</b><em>${WHO[1][t] === WHO[-1][t] ? WHO[1][t] : WHO[1][t] + ' or ' + WHO[-1][t].replace(/^(The|Sooty|Sneaky|Stolen)/, w => w.toLowerCase())}</em><p>${NOTE[t]}</p></div></li>`).join('');
+}
+
+function castRows() {
+  const NOTE = { [K]: 'One step any way. Lose him and the game is over.', [Q]: 'Any distance, any direction.', [R]: 'Any distance, straight.', [B]: 'Any distance, diagonally.', [N]: 'Leaps in an L, over anyone in the way.', [P]: 'One step forward, two on its first move. Takes diagonally. ' + T.pawn };
+  $('castRows').innerHTML = [K, Q, R, B, N, P].map(t => `<li><img src="${pics[t]}" alt=""><img src="${pics[-t]}" alt=""><div><b>${CHESS[t]}</b><em>${T.pieces.who[1][t] === T.pieces.who[-1][t] ? T.pieces.who[1][t] : T.pieces.who[1][t] + ' or ' + T.pieces.who[-1][t].replace(/^(The|Sooty|Sneaky|Stolen|Ghost|Dead|Draugr)/, w => w.toLowerCase())}</em><p>${NOTE[t]}</p></div></li>`).join('');
 }
 
 async function main() {
-  await Promise.all(['700 40px "Sansita Swashed Variable"', '400 16px "Sansita"', '700 16px "Sansita"'].map(f => document.fonts.load(f))).catch(() => {});
+  await Promise.all(['700 40px "Sansita Swashed Variable"', '400 16px "Sansita"', '700 16px "Sansita"', '600 40px "Bodoni Moda Variable"', '400 16px "Libre Caslon Text"', '700 16px "Libre Caslon Text"', '400 40px "Metamorphous"', '400 16px "Alegreya"', '700 16px "Alegreya"', '700 40px "Grenze Gotisch Variable"', '400 16px "Grenze"', '700 16px "Grenze"'].map(f => document.fonts.load(f))).catch(() => {});
   try { stage = new Stage($('board'), calm); } catch { $('loading').innerHTML = '<p>This game needs WebGL, and this browser has it switched off. Turn on hardware acceleration in the browser settings, then reload.</p>'; return; }
-  world = new World(stage.scene, { calm }); stage.scene.add(makeBoard()); marks = new Markers(stage.scene); cover = new SnowCover(stage.scene); shade = new ContactShadows(stage.scene); trail = new Trail(stage.scene); pics = portraits(); ai.init();
+  marks = new Markers(stage.scene); shade = new ContactShadows(stage.scene); trail = new Trail(stage.scene); ai.init();
+  const asked = /viking|ragnar|odin|loki|norse/i.test(location.hash) ? 'norse' : /ember|orc|fantasy|kingdom|warband/i.test(location.hash) ? 'orcs' : /waterloo|napoleon/i.test(location.hash) ? 'war' : /christmas|santa/i.test(location.hash) ? 'xmas' : store.get('theme'); useBases(store.get('bases') !== false); useTheme(THEMES[asked] ? asked : 'xmas');
   let idle = 14; stage.onFrame.push(dt => {
-    world.update(dt); world.snow.material.uniforms.px.value = innerHeight * stage.ratio / (2 * Math.tan(17 * Math.PI / 180));
-    world.smoke.material.uniforms.px.value = world.snow.material.uniforms.px.value; if (!calm) cover.fall(dt);
-    const T = world.t, resting = phase !== 'over' && !busy && !calm;
+    world.update(dt); world.px(innerHeight * stage.ratio / (2 * Math.tan(17 * Math.PI / 180))); if (!calm) cover.fall(dt);
+    const now = world.t, resting = phase !== 'over' && !busy && !calm;
     if (resting) for (const [s, m] of men) {
       // Everyone breathes a little; the piece you pick up dances.
-      const on = s === sel && !drag?.moved, o = (s & 7) * 1.7 + (s >> 4) * .9, b = Math.sin(T * 2.1 + o) * .012;
+      const on = s === sel && !drag?.moved, o = (s & 7) * 1.7 + (s >> 4) * .9, b = Math.sin(now * 2.1 + o) * .012;
       m.scale.set(SIZE * (1 - b * .5), SIZE * (1 + b), SIZE * (1 - b * .5));
-      m.rotation.set(0, facing(m.userData.p) + (on ? Math.sin(T * 4) * .28 : Math.sin(T * .8 + o) * .045), on ? Math.sin(T * 8) * .05 : 0);
-      if (on) m.position.y = .08 + Math.abs(Math.sin(T * 5)) * .13;
+      m.rotation.set(0, facing(m.userData.p) + (on ? Math.sin(now * 4) * .28 : Math.sin(now * .8 + o) * .045), on ? Math.sin(now * 8) * .05 : 0);
+      if (on) { rest.stop(m); ready(T.id, m, m.userData.held = (m.userData.held || 0) + dt); } else if (m.userData.ready) settleDown(m);
+      if (rest.has(m)) continue;
+      if (on) m.position.y = .08 + Math.abs(Math.sin(now * 5)) * .13;
     }
-    if (!calm) for (const m of men.values()) if (Math.abs(m.userData.p) === R && (m.userData.puff = (m.userData.puff ?? Math.random() * .8) - dt) < 0) { m.userData.puff = .3 + Math.random() * .2; world.puff(mouth(m), { size: .23, alpha: m.userData.p > 0 ? .5 : .8, rise: .55, life: 2.6, color: m.userData.p > 0 ? '#c9c6d6' : '#8fb45c' }); }
+    if (!calm && phase !== 'over') rest.update(dt, [...men.values()], m => m !== men.get(sel) && !m.userData.limbs, !busy);
+    // Anyone your chosen piece could take starts to tremble.
+    if (resting && sel >= 0) for (const m of legal) { const x = men.get(to(m)); if (x) x.rotation.z += Math.sin(now * 38 + to(m)) * .035; }
+    if (!calm && T.chimneys) for (const m of men.values()) if (Math.abs(m.userData.p) === R && (m.userData.puff = (m.userData.puff ?? Math.random() * .8) - dt) < 0) { m.userData.puff = .3 + Math.random() * .2; world.puff(mouth(m), { size: .23, alpha: m.userData.p > 0 ? .5 : .8, rise: .55, life: 2.6, color: T.smoke[Math.sign(m.userData.p)] }); }
     if (jolly) {
       // The speech bubble rides along above his hat.
       if ((jolly.left -= dt) <= 0 || phase === 'menu') { jolly = null; $('hoho').classList.remove('on'); }
       else { const v = jolly.mesh.position.clone().setY(jolly.mesh.position.y + 1.95).project(stage.camera), el = $('hoho'), w = el.offsetWidth / 2 + 8; el.style.transform = `translate(${THREE.MathUtils.clamp((v.x + 1) / 2 * innerWidth, w, innerWidth - w)}px,${Math.max(el.offsetHeight + 12, (1 - v.y) / 2 * innerHeight)}px) translate(-50%,-100%)`; }
     }
-    if (!calm) twinkle(T);
+    if (!calm) { twinkle(now); blow(now); }
     if (!calm) for (const [s, m] of men) {
-      const tail = m.userData.tail; if (!tail || m.userData.limbs) continue;
-      // Reindeer flick theirs in bursts, Max wags without a break, and both go faster when picked up.
-      const o = s * 1.3, deer = m.userData.p > 0, on = s === sel, beat = on ? 1 : deer ? .25 + .75 * Math.max(0, Math.sin(T * 1.5 + o)) ** 2 : .8;
-      tail.rotation.set(-.12 + Math.sin(T * 2.3 + o) * .12 * beat, 0, Math.sin(T * (on ? 19 : deer ? 13 : 10) + o) * (deer ? .55 : .5) * beat);
+      const tail = m.userData.tail; if (!tail || m.userData.limbs && !rest.has(m)) continue;
+      T.tail(tail, now, s * 1.3, s === sel, Math.sign(m.userData.p), Math.abs(m.userData.p));
     }
     shade.update([...men.values(), ...pile], GROUND);
     for (const [s, o] of men) if (s !== sel && !busy && o.position.y > 0 && o.position.y < .24 && phase === 'play') o.position.y = 0;
-    if (!calm && (idle -= dt) < 0) { idle = 38; world.flySleigh(false); }
+    sound.hush(!!world.drums?.on && phase === 'play' && sound.on);
+    if (!calm && (idle -= dt) < 0) { idle = 38; if (!world.drums?.on) world.parade(); }
   });
   stage.insets = () => {
     const box = id => $(id).getBoundingClientRect(), bar = box('bar'), p = portrait();
@@ -375,7 +428,7 @@ async function main() {
   stage.cinemaShift = () => phase === 'menu' ? (portrait() ? { x: 0, y: -innerHeight * .2 } : { x: innerWidth * .17, y: 0 }) : { x: 0, y: 0 };
   stage.onResize = () => { if (phase === 'play') home(); else stage.shiftGoal = stage.cinemaShift(); };
   sync(); ui(); wire($('board')); toMenu(); stage.shift = { ...stage.shiftGoal }; stage.at = { ...stage.goal, dist: stage.goal.dist + 5, el: 26 };
-  stage.start(); document.body.classList.add('ready'); if (!calm) warmUp();
-  window.sleighmate = { stage, world, get game() { return game; }, get busy() { return busy; }, get phase() { return phase; }, begin, play, screen(sq, y = 0) { const v = at(sq).setY(y).project(stage.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
+  stage.start(); stage.started = true; document.body.classList.add('ready'); if (!calm) warmUp();
+  window.sleighmate = { stage, sound, get world() { return world; }, get theme() { return T.id; }, switchTheme, undo, duel, rest, get men() { return men; }, get pile() { return pile; }, get game() { return game; }, get busy() { return busy; }, get phase() { return phase; }, begin, play, screen(sq, y = 0) { const v = at(sq).setY(y).project(stage.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
 }
 main();

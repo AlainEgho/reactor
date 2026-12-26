@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { Kit, rand } from './kit.js';
 import { knight, RED } from './pieces.js';
+import { Village, KEEP } from './village.js';
 
 export const GROUND = -.62;
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
-function noise(x, z) {
+export function noise(x, z) {
   const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
   return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b;
 }
@@ -107,9 +108,17 @@ function sleighKit() {
 const BULBS = ['#ff3b30', '#ffc93c', '#3ddc84', '#4aa8ff', '#ff7ad9'].map(c => new THREE.Color(c));
 
 export class World {
-  constructor(scene, { calm }) {
-    this.scene = scene; this.calm = calm; this.t = 0;
-    scene.fog = new THREE.FogExp2('#1d1c3a', .0135);
+  constructor(calm) {
+    this.scene = new THREE.Group(); this.calm = calm; this.t = 0;
+    this.makeSmoke(); this.makeSparks(); this.build(this.scene);
+  }
+  // Pixels per unit at one metre, for the sizes of flakes and puffs.
+  px(v) { this.smoke.material.uniforms.px.value = v; this.flakes(v); }
+  flakes(v) { this.snow.material.uniforms.px.value = v; }
+
+  build(scene) {
+    this.fog = new THREE.FogExp2('#1d1c3a', .0135);
+    this.hutPuff = 0; this.hutTop = new THREE.Vector3(1.9, 6.15, -.7).multiplyScalar(1.15).applyAxisAngle(new THREE.Vector3(0, 1, 0), -.55).add(new THREE.Vector3(12.5, groundAt(12.5, -17) - .1, -17));
     this.sky = sky(); scene.add(this.sky);
 
     // Light: warm lanterns over the board, moonlight behind.
@@ -129,19 +138,19 @@ export class World {
     geo.computeVertexNormals();
     const snow = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#5b6da6', roughness: .94 })); snow.receiveShadow = true; scene.add(snow);
 
-    this.forest(); this.lamps(); this.makeSmoke();
+    this.forest(); this.lamps();
     const hut = cabin().mesh(); hut.position.set(12.5, groundAt(12.5, -17) - .1, -17); hut.rotation.y = -.55; hut.scale.setScalar(1.15); hut.castShadow = false; scene.add(hut);
     const warm = new THREE.PointLight('#ff9d3c', 26, 16, 1.8); warm.position.set(10.4, 1.8, -13); scene.add(warm);
-    const parked = sleighKit().mesh(); parked.castShadow = false; parked.position.set(-11, groundAt(-11, 12.5) + .05, 12.5); parked.scale.setScalar(2.1); parked.rotation.y = 2.2; scene.add(parked);
+    this.village = new Village(this, groundAt);
 
-    this.makeSleigh(); this.makeSnow(); this.makeSparks();
+    this.makeSleigh(); this.makeSnow();
   }
 
   forest() {
     const spots = [];
     for (let i = 0; i < 900 && spots.length < 150; i++) {
       const a = rand(0, 6.283), r = 15 + Math.pow(rand(), .8) * 26, x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (Math.hypot(x - 11.5, z + 15.5) < 6.5 || Math.hypot(x + 9, z + 14) < 5 || Math.hypot(x + 11, z - 12.5) < 4) continue;
+      if (Math.hypot(x - 11.5, z + 15.5) < 6.5 || Math.hypot(x + 9, z + 14) < 5 || KEEP.some(([a, b, d]) => Math.hypot(x - a, z - b) < d)) continue;
       if (spots.some(s => Math.hypot(s[0] - x, s[1] - z) < 2.1)) continue;
       spots.push([x, z, rand(.9, 1.85)]);
     }
@@ -206,7 +215,7 @@ export class World {
     g.add(reins.mesh(false)); g.scale.setScalar(1.25); g.visible = false; this.scene.add(g); this.fly = null;
   }
   // One pass round the clearing. low: close by, for the end of a game.
-  flySleigh(low = false) { if (!this.fly) this.fly = { t: 0, low, a: rand(0, 6.28) }; }
+  parade(low = false) { if (!this.fly) this.fly = { t: 0, low, a: rand(0, 6.28) }; }
 
   makeSnow() {
     const n = 850, pos = new Float32Array(n * 3), r = new Float32Array(n);
@@ -227,7 +236,7 @@ export class World {
 
   // Smoke: soft puffs that swell, lean with the wind and thin out.
   makeSmoke() {
-    const n = this.mn = 260, geo = new THREE.BufferGeometry(); this.mi = 0; this.mv = Array.from({ length: n }, () => ({ life: 0 }));
+    const n = this.mn = 420, geo = new THREE.BufferGeometry(); this.mi = 0; this.mv = Array.from({ length: n }, () => ({ life: 0 }));
     this.mp = new Float32Array(n * 3).fill(-99); this.ma = new Float32Array(n * 2); this.mc = new Float32Array(n * 3);
     geo.setAttribute('position', new THREE.BufferAttribute(this.mp, 3)); geo.setAttribute('sa', new THREE.BufferAttribute(this.ma, 2)); geo.setAttribute('tint', new THREE.BufferAttribute(this.mc, 3));
     this.smoke = new THREE.Points(geo, new THREE.ShaderMaterial({
@@ -240,8 +249,7 @@ export class World {
           #include <colorspace_fragment>
         }`,
     }));
-    this.smoke.frustumCulled = false; this.smoke.renderOrder = 5; this.scene.add(this.smoke); this.hutPuff = 0;
-    this.hutTop = new THREE.Vector3(1.9, 6.15, -.7).multiplyScalar(1.15).applyAxisAngle(new THREE.Vector3(0, 1, 0), -.55).add(new THREE.Vector3(12.5, groundAt(12.5, -17) - .1, -17));
+    this.smoke.frustumCulled = false; this.smoke.renderOrder = 5; this.scene.add(this.smoke);
   }
   puff(p, { size = .16, color = '#b9b6c8', alpha = .8, rise = .5, life = 2.2, wide = .03 } = {}) {
     const j = this.mi = (this.mi + 1) % this.mn, c = new THREE.Color(color);
@@ -249,7 +257,6 @@ export class World {
     this.mv[j] = { life, max: life * rand(.8, 1.2), size: size * rand(.8, 1.25), alpha, rise: rise * rand(.8, 1.2), o: rand(0, 6) }; this.mv[j].life = this.mv[j].max;
   }
   smokeStep(dt) {
-    if (!this.calm && (this.hutPuff -= dt) < 0) { this.hutPuff = .16; this.puff(this.hutTop, { size: 1.1, alpha: .72, rise: 1.15, life: 5.5, color: '#b3aec6', wide: .15 }); }
     for (let j = 0; j < this.mn; j++) {
       const s = this.mv[j]; if (s.life <= 0) continue; s.life -= dt; const k = 1 - Math.max(0, s.life) / s.max;
       if (s.life <= 0) { this.mp[j * 3 + 1] = -99; this.ma[j * 2 + 1] = 0; continue; }
@@ -260,7 +267,7 @@ export class World {
   }
 
   makeSparks() {
-    const n = this.sn = 420, geo = new THREE.BufferGeometry();
+    const n = this.sn = 640, geo = new THREE.BufferGeometry();
     this.sp = new Float32Array(n * 3).fill(-99); this.sc = new Float32Array(n * 3); this.sv = Array.from({ length: n }, () => ({ v: new THREE.Vector3(), life: 0, max: 1, g: 6, c: new THREE.Color() })); this.si = 0;
     geo.setAttribute('position', new THREE.BufferAttribute(this.sp, 3)); geo.setAttribute('color', new THREE.BufferAttribute(this.sc, 3));
     const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), q = x.createRadialGradient(16, 16, 0, 16, 16, 16);
@@ -277,16 +284,8 @@ export class World {
     }
   }
 
-  update(dt) {
-    const t = this.t += dt;
-    this.sky.material.uniforms.t.value = this.calm ? 0 : t;
-    if (!this.calm) this.snow.material.uniforms.t.value = t;
-    if (!this.calm && Math.floor(t * 5) !== this.tw) {
-      this.tw = Math.floor(t * 5); const c = new THREE.Color();
-      for (let i = 0; i < this.bulbs.count; i++) this.bulbs.setColorAt(i, c.copy(BULBS[i % 5]).multiplyScalar(1.5 + 2.6 * (.5 + .5 * Math.sin(this.tw * .55 + i * 2.4))));
-      this.bulbs.instanceColor.needsUpdate = true;
-    }
-    this.smokeStep(dt);
+  update(dt) { this.t += dt; this.smokeStep(dt); this.sparkStep(dt); this.live(dt, this.t); }
+  sparkStep(dt) {
     for (let j = 0; j < this.sn; j++) {
       const s = this.sv[j]; if (s.life <= 0) continue;
       s.life -= dt; s.v.y -= s.g * dt; const k = Math.max(0, s.life / s.max);
@@ -295,6 +294,18 @@ export class World {
       this.sc[j * 3] = s.c.r * k; this.sc[j * 3 + 1] = s.c.g * k; this.sc[j * 3 + 2] = s.c.b * k;
     }
     this.sparks.geometry.attributes.position.needsUpdate = this.sparks.geometry.attributes.color.needsUpdate = true;
+  }
+
+  // What keeps moving in this particular world.
+  live(dt, t) {
+    if (!this.calm && (this.hutPuff -= dt) < 0) { this.hutPuff = .16; this.puff(this.hutTop, { size: 1.1, alpha: .72, rise: 1.15, life: 5.5, color: '#b3aec6', wide: .15 }); }
+    this.sky.material.uniforms.t.value = this.calm ? 0 : t;
+    if (!this.calm) { this.snow.material.uniforms.t.value = t; this.village.live(dt, t); }
+    if (!this.calm && Math.floor(t * 5) !== this.tw) {
+      this.tw = Math.floor(t * 5); const c = new THREE.Color();
+      for (let i = 0; i < this.bulbs.count; i++) this.bulbs.setColorAt(i, c.copy(BULBS[i % 5]).multiplyScalar(1.5 + 2.6 * (.5 + .5 * Math.sin(this.tw * .55 + i * 2.4))));
+      this.bulbs.instanceColor.needsUpdate = true;
+    }
     if (this.fly) {
       const f = this.fly, R = f.low ? 10 : 25, dur = f.low ? 11 : 22; f.t += dt / dur;
       if (f.t >= 1) { this.fly = null; this.sleigh.visible = false; return; }

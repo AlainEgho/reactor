@@ -9,14 +9,14 @@ export const squareAt = (x, z) => {
   return f < 0 || f > 7 || r < 0 || r > 7 ? -1 : r * 16 + f;
 };
 
-function canvasTexture(size, draw, color = true) {
+export function canvasTexture(size, draw, color = true) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   draw(c.getContext('2d'), size);
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
   if (color) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-const crumb = (lo, hi, n) => (g, s) => {
+export const crumb = (lo, hi, n) => (g, s) => {
   g.fillStyle = `rgb(${hi},${hi},${hi})`; g.fillRect(0, 0, s, s);
   for (let i = 0; i < n; i++) {
     const v = Math.floor(rand(lo, 255)), r = rand(.4, 2.6);
@@ -117,15 +117,15 @@ export { FINISH };
 
 // Snow settling on the squares while you play. Pieces press tracks into it as they go.
 export class SnowCover {
-  constructor(scene) {
-    const c = this.canvas = document.createElement('canvas'); c.width = c.height = this.S = 1024; this.g = c.getContext('2d');
+  constructor(scene, { mud = false } = {}) {
+    this.mud = mud; const c = this.canvas = document.createElement('canvas'); c.width = c.height = this.S = 1024; this.g = c.getContext('2d');
     this.tex = new THREE.CanvasTexture(c); this.tex.anisotropy = 8;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 8.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#e8f0ff', alphaMap: this.tex, bumpMap: this.tex, bumpScale: 2.5, roughness: .95, transparent: true, opacity: .42, depthWrite: false }));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 8.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: mud ? '#2c1a0c' : '#e8f0ff', alphaMap: this.tex, bumpMap: mud ? null : this.tex, bumpScale: 2.5, roughness: .95, transparent: true, opacity: mud ? .6 : .42, depthWrite: false }));
     mesh.position.y = .0025; mesh.receiveShadow = true; scene.add(mesh); this.acc = 0; this.fade = 0; this.reset();
   }
   blob(x, y, r, a, v = 255) { const g = this.g, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${v},${v},${v},${a})`); q.addColorStop(.55, `rgba(${v},${v},${v},${a * .7})`); q.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
   reset() {
-    const { g, S } = this; g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
+    const { g, S } = this; g.fillStyle = '#000'; g.fillRect(0, 0, S, S); if (this.mud) { this.tex.needsUpdate = true; return; }
     for (let i = 0; i < 13; i++) { const x = Math.random() * S, y = Math.random() * S; for (let n = 0; n < 9; n++) this.blob(x + (Math.random() - .5) * 170, y + (Math.random() - .5) * 120, 18 + Math.random() * 42, .13 + Math.random() * .2); }
     // Snow gathers along the seams.
     for (let i = 0; i < 420; i++) { const a = (Math.floor(Math.random() * 9) / 8 * 8 + .1) / 8.2 * S, b = Math.random() * S, v = Math.random() < .5; this.blob(v ? a : b, v ? b : a, 7 + Math.random() * 13, .3); }
@@ -133,6 +133,7 @@ export class SnowCover {
     this.tex.needsUpdate = true;
   }
   fall(dt) {
+    if (this.mud) { if ((this.fade += dt) > 3) { this.fade = 0; this.g.fillStyle = 'rgba(0,0,0,.03)'; this.g.fillRect(0, 0, this.S, this.S); this.tex.needsUpdate = true; } return; }
     this.acc += dt; this.fade += dt; if (this.acc < .3) return;
     const S = this.S, n = Math.round(this.acc * 7); this.acc = 0;
     for (let i = 0; i < n; i++) this.blob(Math.random() * S, Math.random() * S, 4 + Math.random() * 19, .1 + Math.random() * .14);
@@ -145,12 +146,14 @@ export class SnowCover {
     const g = this.g, U = this.S / 8.2; g.save(); g.translate(this.px(x), this.px(z)); g.rotate(Math.atan2(dir.z, dir.x));
     const mark = (px, py, rx, ry, box) => {
       g.beginPath(); box ? g.roundRect((px - rx) * U, (py - ry) * U, rx * 2 * U, ry * 2 * U, 5) : g.ellipse(px * U, py * U, rx * U, ry * U, 0, 0, 7);
+      if (this.mud) { g.fillStyle = 'rgba(255,255,255,.62)'; g.fill(); return; }
       g.fillStyle = 'rgba(0,0,0,.82)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.75)'; g.stroke();
     };
     if (kind === 'boots') mark(0, n % 2 ? .13 : -.13, .12, .065);
     if (kind === 'hooves') for (const [a, b] of [[-.2, -.1], [-.17, .1], [.17, -.1], [.2, .1]]) mark(a, b, .06, .045);
+    if (kind === 'wheels') for (const s of [-.27, .27]) mark(0, s, .5, .035, true);
     if (kind === 'box') mark(0, 0, .2, .2, true);
-    if (kind === 'sweep') { for (const o of [-.24, -.12, 0, .12, .24]) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(-.09 * U, (o - .035) * U, .18 * U, .07 * U); } }
+    if (kind === 'sweep') { for (const o of [-.24, -.12, 0, .12, .24]) { g.fillStyle = this.mud ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.5)'; g.fillRect(-.09 * U, (o - .035) * U, .18 * U, .07 * U); } }
     g.restore(); this.tex.needsUpdate = true;
   }
 }

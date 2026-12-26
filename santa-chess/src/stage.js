@@ -14,7 +14,7 @@ export const ease = {
 
 export class Stage {
   constructor(canvas, calm) {
-    this.calm = calm; this.canvas = canvas; this.tweens = new Set(); this.last = 0; this.onFrame = [];
+    this.calm = calm; this.canvas = canvas; this.tweens = new Set(); this.last = 0; this.onFrame = []; this.jolt = 0;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
@@ -23,7 +23,10 @@ export class Stage {
     this.ratio = Math.min(devicePixelRatio || 1, 2); this.slow = 0; this.level = 0;
     this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .4, .4, 1.5); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .4, .4, 1.5); 
+    // Now and then a single pixel at a sharp edge comes out thousands of times too bright; do not let it bloom into a flash.
+    const hp = this.bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('texture2D( tDiffuse, vUv )', 'min( texture2D( tDiffuse, vUv ), vec4( 5. ) )');
+    this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
     this.at = { az: .6, el: 14, dist: 15, y: 1.6 }; this.goal = { ...this.at }; this.shift = { x: 0, y: 0 }; this.shiftGoal = { x: 0, y: 0 };
     this.drift = false; this.insets = () => ({ t: 0, r: 0, b: 0, l: 0 });
     addEventListener('resize', () => this.resize());
@@ -42,7 +45,7 @@ export class Stage {
   frame(az, el) {
     const i = this.insets(), W = innerWidth, H = innerHeight, cam = this.camera.clone(); cam.clearViewOffset();
     const fw = Math.max(120, W - i.l - i.r), fh = Math.max(120, H - i.t - i.b), v = new THREE.Vector3(), pts = [];
-    const near = Math.cos(az) > 0 ? 1 : -1; for (const x of [-4.85, 4.85]) pts.push([x, 0, near * 5.1], [x, 0, near * -4.3], [x * .8, 1.35, near * -3.5]);
+    const near = Math.cos(az) > 0 ? 1 : -1; for (const x of [-4.85, 4.85]) pts.push([x, 0, near * 5.1], [x, 0, near * -4.3], [x * .8, 1.9, near * -3.5]);
     let lo = 6, hi = 70, box;
     for (let n = 0; n < 22; n++) {
       const d = (lo + hi) / 2; this.place(cam, { az, el, dist: d, y: 0 }, { x: 0, y: 0 });
@@ -78,7 +81,9 @@ export class Stage {
     const k = this.calm ? 1 : 1 - Math.exp(-dt * 5);
     for (const q of ['az', 'el', 'dist', 'y']) this.at[q] += (this.goal[q] - this.at[q]) * k;
     for (const q of ['x', 'y']) this.shift[q] += (this.shiftGoal[q] - this.shift[q]) * k;
-    this.place(this.camera, this.at, this.shift);
+    // A thump from a gun or a hard landing shakes the view for a moment.
+    this.jolt *= Math.exp(-dt * 7); const q = this.jolt > .02 && !this.calm ? this.jolt * 9 : 0;
+    this.place(this.camera, this.at, q ? { x: this.shift.x + Math.sin(now * .071) * q, y: this.shift.y + Math.cos(now * .093) * q } : this.shift);
     for (const f of this.onFrame) f(dt);
     if (this.level < 2) this.composer.render(dt); else this.renderer.render(this.scene, this.camera);
     // On a slow machine: first fewer pixels, then no bloom, then no soft shadows.
