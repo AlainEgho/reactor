@@ -3,7 +3,11 @@ export const SPY = 1, SCOUT = 2, MINER = 3, SERGEANT = 4, LIEUTENANT = 5, CAPTAI
 export const COUNT = [0, 1, 8, 5, 4, 4, 4, 3, 2, 1, 1, 6, 1]; // how many of each rank an army has
 export const N = 10, SIZE = 100;
 export const at = (f, r) => r * N + f, file = s => s % N, row = s => Math.floor(s / N);
-export const isLake = s => (row(s) === 4 || row(s) === 5) && [2, 3, 6, 7].includes(file(s));
+// The two ponds, each two by two on the middle rows: the file each one starts on. They may lie anywhere along those rows, touching or apart.
+export const PONDS = [2, 6];
+export const isLake = (s, ponds = PONDS) => (row(s) === 4 || row(s) === 5) && ponds.some(p => file(s) === p || file(s) === p + 1);
+// Another map: any place for the two of them, except the usual one and the one just played.
+export function randomPonds(rnd = Math.random, but = PONDS) { const all = []; for (let a = 0; a < 7; a++) for (let b = a + 2; b < 9; b++) if (![PONDS, but].some(p => p[0] === a && p[1] === b)) all.push([a, b]); return all[Math.floor(rnd() * all.length)]; }
 export const name = s => 'abcdefghij'[file(s)] + (row(s) + 1);
 // Side 1 (the French) starts on rows 1 to 4, side -1 (the British) on rows 7 to 10.
 export const home = side => Array.from({ length: 40 }, (_, i) => side > 0 ? i : 99 - i);
@@ -17,10 +21,10 @@ export function fight(a, d) {
   return Math.sign(a - d);
 }
 // Every square reachable from s, for a piece that is a scout or not. cell(s) gives 0 for empty, or the side standing there.
-export function reach(s, side, scout, cell) {
+export function reach(s, side, scout, cell, ponds) {
   const out = [], f = file(s), r = row(s);
   for (const [df, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let n = 1; n < (scout ? N : 2); n++) {
-    const x = f + df * n, y = r + dr * n; if (x < 0 || y < 0 || x >= N || y >= N) break; const q = at(x, y); if (isLake(q)) break;
+    const x = f + df * n, y = r + dr * n; if (x < 0 || y < 0 || x >= N || y >= N) break; const q = at(x, y); if (isLake(q, ponds)) break;
     const who = cell(q); if (who === side) break; out.push(q); if (who) break;
   }
   return out;
@@ -33,7 +37,7 @@ const beside = s => [s - N, s + N, file(s) ? s - 1 : -1, file(s) < 9 ? s + 1 : -
 
 const QUIET = 300; // turns without a single attack, both sides together, before the game is called off
 export class Game {
-  constructor() { this.cells = Array(SIZE).fill(null); this.turn = 1; this.log = []; this.lost = { 1: [], [-1]: [] }; this.winner = null; this.reason = ''; this.quiet = 0; this.kit = null; this.sky = { mud: false, mist: false }; this.fog = []; }
+  constructor() { this.cells = Array(SIZE).fill(null); this.turn = 1; this.log = []; this.lost = { 1: [], [-1]: [] }; this.winner = null; this.reason = ''; this.quiet = 0; this.kit = null; this.sky = { mud: false, mist: false }; this.fog = []; this.ponds = [...PONDS]; }
   arm() { this.kit = { 1: { radar: 1, missile: 1, smoke: 1 }, [-1]: { radar: 1, missile: 1, smoke: 1 } }; return this; }
   // ranks: forty numbers, from the owner's back row to the front, left to right as side 1 sees it (turned round for side -1).
   place(side, ranks) { home(side).forEach((s, i) => { this.cells[s] = { id: side * (i + 1), side, rank: ranks[i], moved: false, seen: false }; }); return this; }
@@ -43,7 +47,7 @@ export class Game {
     const own = this.log.filter(m => m.side === this.turn).slice(-3); if (own.length < 3) return false;
     return own[2].from === to && own[2].to === from && own[1].from === from && own[1].to === to && own[0].from === to && own[0].to === from;
   }
-  free(s) { const p = this.cells[s]; if (this.winner !== null || !p || p.side !== this.turn || !movable(p.rank)) return []; return reach(s, p.side, p.rank === SCOUT, q => this.cells[q]?.side || 0).filter(to => !this.shuttles(s, to) && !(this.sky.mud && Math.abs(file(to) - file(s)) + Math.abs(row(to) - row(s)) > MUDDY)); }
+  free(s) { const p = this.cells[s]; if (this.winner !== null || !p || p.side !== this.turn || !movable(p.rank)) return []; return reach(s, p.side, p.rank === SCOUT, q => this.cells[q]?.side || 0, this.ponds).filter(to => !this.shuttles(s, to) && !(this.sky.mud && Math.abs(file(to) - file(s)) + Math.abs(row(to) - row(s)) > MUDDY)); }
   // In the mud whoever moved last turn, and is heavy, has to rest for one; unless nobody else can go.
   bogged(s) { const p = this.cells[s]; if (!this.sky.mud || !p || !heavy(p.rank)) return false; const own = this.log.filter(m => m.side === p.side), last = own[own.length - 1]; return last?.id === p.id && this.cells.some((q, i) => q && i !== s && this.free(i).length); }
   movesFrom(s) { return this.bogged(s) ? [] : this.free(s); }
@@ -87,12 +91,12 @@ export class Game {
   end(w, why) { this.winner = w; this.reason = why; }
   // Only what one side can know: its own army, and for the other side where they stand, whether they moved, and what has been seen.
   view(side) {
-    return { side, turn: this.turn, cells: this.cells.map(p => p && { side: p.side, rank: p.side === side || p.seen ? p.rank : 0, moved: p.moved, seen: p.seen, ...(this.kit && { still: !!p.still }) }), lost: { 1: [...this.lost[1]], [-1]: [...this.lost[-1]] }, recent: this.log.filter(m => !m.act && !(m.veiled && m.side !== side)).slice(-12).map(({ side: s, from, to }) => ({ side: s, from, to })), count: this.log.length, mud: this.sky.mud,
+    return { side, turn: this.turn, cells: this.cells.map(p => p && { side: p.side, rank: p.side === side || p.seen ? p.rank : 0, moved: p.moved, seen: p.seen, ...(this.kit && { still: !!p.still }) }), lost: { 1: [...this.lost[1]], [-1]: [...this.lost[-1]] }, recent: this.log.filter(m => !m.act && !(m.veiled && m.side !== side)).slice(-12).map(({ side: s, from, to }) => ({ side: s, from, to })), count: this.log.length, ponds: [...this.ponds], mud: this.sky.mud,
       kit: this.kit && { mine: { ...this.kit[side] }, his: { ...this.kit[-side] } }, bogged: this.cells.map((p, s) => p?.side === side && this.bogged(s) ? s : -1).filter(s => s >= 0),
       // somebody known went into the smoke: his rank, and the squares where he may be now, the likeliest first
       fog: this.fog.filter(f => f.side !== side).map(f => ({ rank: f.rank, squares: this.cells.map((p, s) => p && p.side === f.side && !p.seen && f.ids.includes(p.id) ? s : -1).filter(s => s >= 0).sort((a, b) => (this.cells[b].id === f.first) - (this.cells[a].id === f.first)) })) };
   }
-  save() { return JSON.stringify({ cells: this.cells, turn: this.turn, log: this.log, lost: this.lost, winner: this.winner, reason: this.reason, quiet: this.quiet, kit: this.kit, sky: this.sky, fog: this.fog }); }
+  save() { return JSON.stringify({ cells: this.cells, turn: this.turn, log: this.log, lost: this.lost, winner: this.winner, reason: this.reason, quiet: this.quiet, kit: this.kit, sky: this.sky, fog: this.fog, ponds: this.ponds }); }
   static load(text) { const g = new Game(), d = JSON.parse(text); if (d.cells?.length !== SIZE) throw Error('bad save'); return Object.assign(g, d); }
 }
 // Does this list hold exactly one army?

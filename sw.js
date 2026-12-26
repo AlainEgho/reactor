@@ -1,10 +1,13 @@
 /* RoboMind: tiny service worker so mobile browsers can offer Add to Home Screen. */
-const CACHE = 'robomind-shell-v4';
+const CACHE = 'robomind-shell-v5';
 const SHELL = [
   './',
   './index.html',
   './play.html',
   './manifest.webmanifest',
+  './icons/robomind.webp',
+  './icons/chess.webp',
+  './icons/hidden-hand.webp',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'

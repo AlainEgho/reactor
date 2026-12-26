@@ -26,7 +26,8 @@
     <fieldset data-ai><legend>You command</legend><div class="opts">
       <label><input type="radio" name="side" value="fr" checked><span>The Allies, first<i class="w"> move</i></span></label><label><input type="radio" name="side" value="uk"><span>The Germans</span></label><label><input type="radio" name="side" value="any"><span>Either</span></label></div></fieldset>
     <fieldset><legend>Rules</legend><div class="opts"><label><input type="radio" name="rules" value="special" checked><span>Special weapons</span></label><label><input type="radio" name="rules" value="classic"><span>Classic</span></label></div></fieldset>
-    <fieldset class="live"><legend>Live</legend><div class="opts"><label><input type="checkbox" data-live="weather"><span>Weather</span></label><label><input type="checkbox" data-live="day"><span>Day and night</span></label></div></fieldset>
+    <div class="pair"><fieldset><legend>Ponds</legend><div class="opts"><label><input type="radio" name="map" value="usual" checked><span>Usual</span></label><label><input type="radio" name="map" value="random"><span>Random</span></label></div></fieldset>
+    <fieldset class="live"><legend>Live</legend><div class="opts"><label><input type="checkbox" data-live="weather"><span>Weather</span></label><label><input type="checkbox" data-live="day"><span>Day and night</span></label></div></fieldset></div>
     <div class="go"><button class="main" id="start">Start game</button><button type="button" class="second" id="resume" hidden>Carry on</button></div>
     <button type="button" class="link" id="who">How to play</button>
   </form>
@@ -42,7 +43,7 @@
   <div id="kit" role="group" aria-label="Special weapons, one use each"></div>
   <nav id="bar" aria-label="Game">
     <form id="view" aria-label="View" hidden>
-      <fieldset><legend>Ground</legend><div class="opts"><label><input type="radio" name="ground" value="1"><span>Battlefield</span></label><label><input type="radio" name="ground" value="0"><span>Map table</span></label></div></fieldset>
+      <fieldset><legend>Ground</legend><div class="opts"><label><input type="radio" name="ground" value="1"><span>Flat</span></label><label><input type="radio" name="ground" value="2"><span>Hills</span></label><label><input type="radio" name="ground" value="0"><span>Map table</span></label></div></fieldset>
       <fieldset><legend>Stands and dots</legend><div class="opts"><label><input type="radio" name="discs" value="0"><span>None</span></label><label><input type="radio" name="discs" value="1"><span>Blue and red</span></label></div></fieldset>
       <fieldset><legend>Pieces look at</legend><div class="opts"><label><input type="radio" name="faces" value="1"><span>Me</span></label><label><input type="radio" name="faces" value="0"><span>The enemy</span></label></div></fieldset>
       <fieldset><legend>Watch fights</legend><div class="opts"><label><input type="radio" name="near" value="1"><span>Close up</span></label><label><input type="radio" name="near" value="0"><span>From above</span></label></div></fieldset>

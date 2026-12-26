@@ -1,5 +1,5 @@
 // The computer's general. It is given only a view (see Game.view): it guesses at the hidden pieces, plays the guesses forward, and picks what does best on average.
-import { SPY, SCOUT, MINER, MARSHAL, GENERAL, COLONEL, BOMB, FLAG, COUNT, N, SIZE, file, row, isLake, fight, reach, movable, heavy } from './engine.js';
+import { SPY, SCOUT, MINER, MARSHAL, GENERAL, COLONEL, BOMB, FLAG, COUNT, N, SIZE, file, row, isLake, PONDS, fight, reach, movable, heavy } from './engine.js';
 
 const pick = (list, weight, rnd) => { let sum = 0; for (const x of list) sum += weight(x); let q = rnd() * sum; for (const x of list) if ((q -= weight(x)) <= 0) return x; return list[list.length - 1]; };
 
@@ -7,7 +7,7 @@ const pick = (list, weight, rnd) => { let sum = 0; for (const x of list) sum += 
 const LIKES = { // how much each rank likes each row, back to front
   [SPY]: [1, 5, 4, 0], [SCOUT]: [1.2, 1.6, 2, 3.4], [MINER]: [5, 4, 1, .3], 4: [3, 3, 2, 2], 5: [1.5, 2, 3, 3], 6: [.6, 1.6, 3, 4], 7: [.4, 2, 3.5, 3.5], [COLONEL]: [.1, 2, 4, 3], [GENERAL]: [0, 1.5, 4, 3], [MARSHAL]: [0, 3, 4, 1.2], [BOMB]: [3, 2.4, 1.1, .35],
 };
-export function arrange(rnd = Math.random) {
+export function arrange(rnd = Math.random, ponds = PONDS) {
   for (;;) {
     const a = Array(40).fill(0), free = () => a.map((r, i) => r ? -1 : i).filter(i => i >= 0), near = i => [i - 1, i + 1, i - N, i + N].filter(j => j >= 0 && j < 40 && (row(j) === row(i) || file(j) === file(i)));
     const flag = Math.floor(rnd() * 10) + (rnd() < .12 ? 10 : 0); a[flag] = FLAG; let bombs = 6;
@@ -19,7 +19,7 @@ export function arrange(rnd = Math.random) {
       a[pick(free(), i => LIKES[r][row(i)] * (other < 0 ? 1 : r === SPY ? 3 / (1 + Math.abs(file(i) - file(other))) : .3 + Math.abs(file(i) - file(other)) / 4) + 1e-6, rnd)] = r;
     }
     // the front must be able to march: at least four pieces with open ground ahead
-    if ([0, 1, 4, 5, 8, 9].filter(f => movable(a[30 + f])).length >= 4) return a;
+    if ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(f => !isLake(40 + f, ponds) && movable(a[30 + f])).length >= 4) return a;
   }
 }
 
@@ -41,8 +41,13 @@ function imagine(view, hidden, pool, rnd) {
 
 // ---------- Looking ahead ----------
 const WORTH = [0, 60, 14, 26, 16, 24, 42, 70, 115, 210, 330, 24, 5000], REVEAL = [0, 34, 2, 5, 2, 3, 5, 9, 15, 28, 40, 0, 0];
-const STEP = [1, -1, N, -N], LAKE = Array.from({ length: SIZE }, (_, s) => isLake(s)), NEXT = Array.from({ length: SIZE }, (_, s) => STEP.map(d => { const q = s + d; return q < 0 || q >= SIZE || LAKE[q] || (Math.abs(d) === 1 && row(q) !== row(s)) ? -1 : q; }));
-const DRIVE = [0, .1, .7, 1, .6, .7, .9, 1, 1, .8, .7, 0, 0], NEAR = Array.from({ length: SIZE * SIZE }, (_, i) => 18 - Math.abs(file(i / SIZE | 0) - file(i % SIZE)) - Math.abs(row(i / SIZE | 0) - row(i % SIZE)));
+const STEP = [1, -1, N, -N], NEAR = new Float64Array(SIZE * SIZE); let NEXT, map = '';
+// Learns the ground: where one step leads from every square, and how many steps lie between any two, round the ponds.
+function survey(ponds) {
+  if (map === ponds + '') return; map = ponds + ''; NEXT = Array.from({ length: SIZE }, (_, s) => STEP.map(d => { const q = s + d; return q < 0 || q >= SIZE || isLake(q, ponds) || (Math.abs(d) === 1 && row(q) !== row(s)) ? -1 : q; }));
+  for (let to = 0; to < SIZE; to++) { const far = Array(SIZE).fill(-1), line = [to]; far[to] = 0; for (const s of line) for (const q of NEXT[s]) if (q >= 0 && far[q] < 0) { far[q] = far[s] + 1; line.push(q); } for (let s = 0; s < SIZE; s++) NEAR[s * SIZE + to] = 18 - (far[s] < 0 ? 18 : far[s]); }
+}
+const DRIVE = [0, .1, .7, 1, .6, .7, .9, 1, 1, .8, .7, 0, 0];
 class Mind {
   constructor(worth) { this.worth = worth; this.nodes = 0; }
   // Values of every rank on every square for this one guess, so the running score only needs small sums.
@@ -86,11 +91,11 @@ function weapon(view, level, rnd, hidden) {
 }
 export const LEVELS = { easy: { guesses: 4, depth: 1, noise: 26, ms: 250 }, medium: { guesses: 12, depth: 2, noise: 6, ms: 600 }, hard: { guesses: 60, depth: 3, noise: .5, ms: 1400 } };
 export function think(view, level = 'medium', { rnd = Math.random, now = () => performance.now(), ms } = {}) {
-  const L = LEVELS[level], side = view.side, foe = -side, start = now(), limit = ms ?? L.ms, hidden = [], pool = [...COUNT]; for (const r of view.lost[foe]) pool[r]--;
+  survey(view.ponds); const L = LEVELS[level], side = view.side, foe = -side, start = now(), limit = ms ?? L.ms, hidden = [], pool = [...COUNT]; for (const r of view.lost[foe]) pool[r]--;
   const last = view.recent.filter(m => m.side === side), roots = [];
   for (let s = 0; s < SIZE; s++) {
     const p = view.cells[s]; if (!p || view.bogged?.includes(s)) continue; if (p.side === foe) { if (p.rank) pool[p.rank]--; else hidden.push(s); continue; } if (!movable(p.rank)) continue;
-    for (const to of reach(s, side, p.rank === SCOUT, q => view.cells[q]?.side || 0)) { if (view.mud && Math.abs(file(to) - file(s)) + Math.abs(row(to) - row(s)) > 3) continue; const l3 = last.slice(-3); if (l3.length === 3 && l3[2].from === to && l3[2].to === s && l3[1].from === s && l3[1].to === to && l3[0].from === to && l3[0].to === s) continue; roots.push({ from: s, to, v: 0, n: 0 }); }
+    for (const to of reach(s, side, p.rank === SCOUT, q => view.cells[q]?.side || 0, view.ponds)) { if (view.mud && Math.abs(file(to) - file(s)) + Math.abs(row(to) - row(s)) > 3) continue; const l3 = last.slice(-3); if (l3.length === 3 && l3[2].from === to && l3[2].to === s && l3[1].from === s && l3[1].to === to && l3[0].from === to && l3[0].to === s) continue; roots.push({ from: s, to, v: 0, n: 0 }); }
   }
   if (!roots.length) return null;
   // What a piece is worth changes with what is left: a spy without a marshal to stab is only a scout on foot.

@@ -6,6 +6,8 @@ import { canvasTexture } from './board.js';
 import { WW2 } from './era.js';
 import { litter44 } from './world44.js';
 import { noise, groundAt, landColour } from './world.js';
+import { contours, POOLS } from './hills.js';
+import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
 import { LAND, LAKES, RIVERS, RANGES, trace } from './europe.js';
 
 const SPAN = 10.24, TAU = Math.PI * 2, smooth = THREE.MathUtils.smoothstep;
@@ -64,7 +66,7 @@ function rise(world) {
     const x = a.getX(i), z = a.getZ(i), R = (Math.abs(x) ** 5 + Math.abs(z) ** 5) ** .2, k = smooth(R, 6.05, 8.5), top = Math.max(Math.abs(x), Math.abs(z)) < 4.5 ? -.16 : -.008 + (noise(x * 1.7, z * 1.7) - .5) * .12 * smooth(R, 5.95, 6.8);
     a.setY(i, top + (groundAt(x, z) - .05 - top) * k); landColour(c, x, z); col.set([c.r, c.g, c.b], i * 3); uv.setXY(i, x / 9, z / 9);
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: world.soil, roughness: .92 })); m.receiveShadow = true; world.soaks.push(m.material); return m;
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, contours(new THREE.MeshStandardMaterial({ vertexColors: true, map: world.soil, roughness: .92 }))); m.receiveShadow = true; world.soaks.push(m.material); return m;
 }
 export const heightAt = (x, z) => { const R = (Math.abs(x) ** 5 + Math.abs(z) ** 5) ** .2, top = -.008 + (noise(x * 1.7, z * 1.7) - .5) * .12 * smooth(R, 5.95, 6.8); return top + (groundAt(x, z) - .05 - top) * smooth(R, 6.05, 8.5); };
 
@@ -80,21 +82,29 @@ function litter() {
   { const x = 6.75, z = 5.0, y = heightAt(x, z); k.cyl('glaze', '#2f62cc', [x, y + .2, z], .23, .23, .34, { r: [1.35, 0, .5], seg: 22 }); for (const s of [-1, 1]) { const v = new THREE.Vector3(0, s * .17, 0).applyEuler(new THREE.Euler(1.35, 0, .5)); k.cyl('cloth', '#f4efe2', [x + v.x, y + .2 + v.y, z + v.z], .243, .243, .05, { r: [1.35, 0, .5], seg: 22 }); } }
   for (const [x, z] of [[-6.6, 2.9], [-6.38, 3.02], [-6.52, 3.2], [6.3, -4.1], [6.55, -4.25], [-5.9, -5.4], [4.6, -6.5]]) k.ball('glaze', '#24262d', [x, heightAt(x, z) + .07, z], .095);
   for (let i = 0; i < 90; i++) { const a = rand(0, TAU), r = rand(5.5, 8), m = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), x = Math.cos(a) * r / m, z = Math.sin(a) * r / m, q = rand(.03, .1); k.lumps('cloth', ['#8f8678', '#6f675b', '#5a4733'][i % 3], [[x, heightAt(x, z) + q * .2, z, q, [1.3, .7, 1]]]); }
-  for (let i = 0; i < 70; i++) { const x = Math.round(rand(-5, 5)) + rand(-.09, .09), z = Math.round(rand(-5, 5)) + rand(-.09, .09), q = rand(.018, .042); if (Math.abs(z) < 1.1 && Math.abs(Math.abs(x) - 2) < 1.1) continue; k.lumps('cloth', i % 2 ? '#8f8678' : '#6a5a46', [[x, q * .25, z, q, [1.2, .8, 1]]]); }
+  return k.mesh();
+}
+// Is this spot in a pond, or on its bank?
+const soggy = (x, z, r) => Math.abs(z) < r && Math.min(Math.abs(x - POOLS.value.x), Math.abs(x - POOLS.value.y)) < r;
+function pebbles() {
+  const k = new Kit(); k.coarse = .1;
+  for (let i = 0; i < 70; i++) { const x = Math.round(rand(-5, 5)) + rand(-.09, .09), z = Math.round(rand(-5, 5)) + rand(-.09, .09), q = rand(.018, .042); if (soggy(x, z, 1.1)) continue; k.lumps('cloth', i % 2 ? '#8f8678' : '#6a5a46', [[x, q * .25, z, q, [1.2, .8, 1]]]); }
   return k.mesh();
 }
 function tufts() { // small ones on the corners of the squares, where nobody stands; taller ones outside
   const k = new Kit(); for (let i = 0; i < 6; i++) k.add('cloth', new THREE.ConeGeometry(.013, .2, 3).translate(0, .09, 0), i % 3 ? '#8f9a48' : '#bda75c', { p: [Math.cos(i * 1.05) * .035, 0, Math.sin(i * 1.05) * .035], r: [Math.sin(i * 1.05) * .45, 0, -Math.cos(i * 1.05) * .45] });
-  const list = []; for (let i = 0; i < (WW2 ? 40 : 260); i++) { const x = Math.round(rand(-5, 5)) + rand(-.13, .13), z = Math.round(rand(-5, 5)) + rand(-.13, .13); if (Math.abs(z) < 1.15 && Math.abs(Math.abs(x) - 2) < 1.15 || noise(x * .62 + 31, z * .62 + 7) < .42) continue; list.push([x, 0, z, rand(.45, .85)]); }
+  const list = []; for (let i = 0; i < (WW2 ? 40 : 260); i++) { const x = Math.round(rand(-5, 5)) + rand(-.13, .13), z = Math.round(rand(-5, 5)) + rand(-.13, .13); if (soggy(x, z, 1.15) || noise(x * .62 + 31, z * .62 + 7) < .42) continue; list.push([x, 0, z, rand(.45, .85)]); }
   for (let i = 0; i < 1500 && list.length < 900; i++) { const x = rand(-8, 8), z = rand(-8, 8), m = Math.max(Math.abs(x), Math.abs(z)); if (m < 5.2 || noise(x * .8 + 20, z * .8) < .36 || (m < 5.95 && rand() < .75)) continue; list.push([x, heightAt(x, z) - .02, z, m < 5.95 ? rand(.6, .9) : rand(1.1, 2.4)]); }
   const { geometry, materials } = k.build(), m = new THREE.InstancedMesh(geometry, materials, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0); list.forEach(([x, y, z, s], i) => m.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(UP, rand(0, 6)), new THREE.Vector3(s, s, s)))); m.receiveShadow = true; m.frustumCulled = false; return m;
 }
 function pools(world) { // rain standing in the shell holes, holding the sky
-  const pos = [], uv = [], idx = []; PIT.slice(0, 5).forEach(([x, z, r], i) => { const o = i * 4, w = r * .92, d = r * .74; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(x + u * w, .003, z + v * d); uv.push(u, v); } idx.push(o, o + 2, o + 1, o, o + 3, o + 2); });
+  const pos = [], uv = [], idx = []; PIT.slice(0, 5).filter(([x, z]) => !soggy(x, z, 1.05)).forEach(([x, z, r], i) => { const o = i * 4, w = r * .92, d = r * .74; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(x + u * w, .003, z + v * d); uv.push(u, v); } idx.push(o, o + 2, o + 1, o, o + 3, o + 2); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); const m = new THREE.Mesh(g, world.wet); m.renderOrder = 1; return m;
 }
 
-// sheet: the ground plan of the squares, with holes where the ponds are.
+// sheet: the ground plan of the squares, with holes where the ponds are. It can be laid again when the ponds have moved.
 export function makeField(world, sheet) {
-  const g = new THREE.Group(), { map, bump } = earth(), top = new THREE.Mesh(sheet, new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.2, roughness: .93, transparent: true })); top.rotation.x = -Math.PI / 2; top.receiveShadow = true; world.soaks.push(top.material); g.add(rise(world), top, WW2 ? litter44(heightAt) : litter(), tufts(), pools(world)); return g;
+  const g = new THREE.Group(), { map, bump } = earth(), top = new THREE.Mesh(new THREE.BufferGeometry(), contours(new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.2, roughness: .93, transparent: true }))); top.rotation.x = -Math.PI / 2; top.receiveShadow = true; world.soaks.push(top.material); g.add(rise(world), top, WW2 ? litter44(heightAt) : litter()); let loose = [];
+  g.userData.lay = geo => { top.geometry.dispose(); top.geometry = new TessellateModifier(.2, 14).modify(geo); for (const m of loose) { g.remove(m); m.traverse(q => q.geometry?.dispose()); } loose = [tufts(), pools(world), ...(WW2 ? [] : [pebbles()])]; g.add(...loose); };
+  g.userData.lay(sheet); return g;
 }

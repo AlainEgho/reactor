@@ -38,14 +38,14 @@ export class Stage {
   }
   place(cam, s, shift) {
     const e = s.el * DEG, c = Math.cos(e) * s.dist;
-    const x = s.x || 0, z = s.z || 0; cam.position.set(x + Math.sin(s.az) * c, s.y + Math.sin(e) * s.dist, z + Math.cos(s.az) * c); cam.lookAt(x, s.y, z);
+    const x = s.x || 0, z = s.z || 0; cam.position.set(x + Math.sin(s.az) * c, s.y + Math.sin(e) * s.dist, z + Math.cos(s.az) * c); if (this.lift) cam.position.y = Math.max(cam.position.y, this.lift(cam.position.x, cam.position.z) + .8); cam.lookAt(x, s.y, z);
     cam.setViewOffset(innerWidth, innerHeight, -shift.x, -shift.y, innerWidth, innerHeight); cam.updateMatrixWorld();
   }
   // Closest view from which the squares and every hat sit inside the part of the window the panels leave free.
   frame(az, el) {
     const i = this.insets(), W = innerWidth, H = innerHeight, cam = this.camera.clone(); cam.clearViewOffset();
     const fw = Math.max(120, W - i.l - i.r), fh = Math.max(120, H - i.t - i.b), v = new THREE.Vector3(), pts = [];
-    const near = Math.cos(az) > 0 ? 1 : -1; for (const x of [-5.3, 5.3]) pts.push([x, 0, near * 5.35], [x, 0, near * -5.3], [x * .85, this.head || 1.25, near * -4.6]);
+    const up = (x, z) => this.lift?.(x, z) || 0, near = Math.cos(az) > 0 ? 1 : -1; for (const x of [-5.3, 5.3]) pts.push([x, 0, near * 5.35], [x, 0, near * -5.3], [x * .85, (this.head || 1.25) + up(x * .85, near * -4.6), near * -4.6]);
     let lo = 6, hi = 70, box;
     for (let n = 0; n < 22; n++) {
       const d = (lo + hi) / 2; this.place(cam, { az, el, dist: d, y: 0 }, { x: 0, y: 0 });
@@ -70,7 +70,7 @@ export class Stage {
   // Down among the soldiers for a fight, from the side; for choice, from the one that has the sunrise behind it.
   close(p, along, { dist = 4.6, el = 15, y = .55 } = {}) {
     const near = q => ((q - this.at.az + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, sun = q => { const x = this.at.az + q - .65; return Math.abs(Math.atan2(Math.sin(x), Math.cos(x))); }, d = [1.2, -1.2, 1.94, -1.94].map(q => near(along + q)).sort((a, b) => Math.abs(a) * .55 + sun(a) - Math.abs(b) * .55 - sun(b))[0], tall = innerWidth / innerHeight;
-    this.goal = { az: this.at.az + d, el, dist: dist * Math.max(1, 1.25 / Math.min(tall, 1.25)), y, x: p.x, z: p.z }; this.shiftGoal = { x: 0, y: 0 }; this.pace = 4.2;
+    this.goal = { az: this.at.az + d, el, dist: dist * Math.max(1, 1.25 / Math.min(tall, 1.25)), y: y + (this.lift?.(p.x, p.z) || 0), x: p.x, z: p.z }; this.shiftGoal = { x: 0, y: 0 }; this.pace = 4.2;
   }
   tween(sec, fn, e = ease.inOut) {
     if (this.calm) sec = Math.min(sec, .16);

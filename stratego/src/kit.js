@@ -1,5 +1,6 @@
 // Builds one mesh out of many small painted shapes: colours live in the vertices, finishes in a few shared materials.
 import * as THREE from 'three';
+import { HILL, POOLS } from './hills.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -17,7 +18,7 @@ export const FINISH = {
   flag: new THREE.MeshStandardMaterial({ vertexColors: true, color: new THREE.Color().setScalar(.8), roughness: .85, side: THREE.DoubleSide }),
 };
 const wind = { value: 0 };
-FINISH.flag.onBeforeCompile = s => {
+FINISH.flag.onBeforeCompile = s => { s.uniforms.hillK = HILL; s.uniforms.pools = POOLS;
   s.uniforms.wind = wind; s.vertexShader = 'uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     float loose = abs(position.x); transformed.z += sin(loose * 13. - wind * 5. + position.y * 3.) * loose * .16; transformed.y -= loose * loose * .12;`);
 };

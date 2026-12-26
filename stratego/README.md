@@ -6,19 +6,19 @@ Two hidden armies meet in Normandy in 1944, at sunrise. Neither side knows who s
 
 - Against the computer (easy, medium, hard) or a friend on the same device. When the device changes hands, every piece goes back under its cloak.
 - Place all forty pieces yourself: pick a kind in the tray and tap squares, or drag it onto the field. **Fill** places whoever is left, **Last army** brings back the line-up from your previous game, and dragging a piece back to the tray takes it off again.
-- **View** holds how the field looks, and is remembered: the ground (a battlefield with faintly scratched squares, or the general's map table), the blue and red stands and dots (none, or shown), who the pieces look at (you or the enemy), whether the camera goes in close for fights, whether there are planes and guns, and which armies you see: 1944, or Waterloo. Changing the armies keeps your game.
+- **View** holds how the field looks, and is remembered: the ground (a flat battlefield with faintly scratched squares, the same field as hilly terrain with height lines, or the general's map table; the hills change nothing in the rules), the blue and red stands and dots (none, or shown), who the pieces look at (you or the enemy), whether the camera goes in close for fights, whether there are planes and guns, and which armies you see: 1944, or Waterloo. Changing the armies keeps your game.
 - Every fight is played out on the board, seen from above. Choose **Close up** under View to have the camera go in for it; a tap speeds it up.
 - The war goes on around the board. Two howitzers and a cannon on each side, with their crews, load and fire; when a piece is beaten, the guns of the winners answer. Transports drop soldiers, crates and now and then a jeep by parachute; bombers and dive bombers come over in between. It is only for show: everything comes down beside the squares or in a pond, and no piece is ever lost to it.
 - **Live weather** and **day and night**, two switches on the start screen and under **View**. A day lasts five minutes, from sunrise to a night with moon and stars; about once a minute the weather turns to sun, cloud, mist, rain or a thunderstorm. Off, it stays a clear sunrise. In the classic game neither changes the rules.
 - The ground under the squares shows Europe, in shades of the earth: coasts, great rivers and mountains, north away from the Allies. It has no borders, since those of today are not those of 1944 or 1815.
-- A watchtower stands on each corner. Its light wanders over the enemy's men: a laser in the colour of its side while the sun is up, with a ring on the ground around what it sees, and a searchlight after dark. It never looks at its own, and whoever moves while the light is on him sets off the alarm: the guard shouts, the siren goes and a gun answers. In the classic game it is only for show. The light picks men by where they stand, never by who they are. **Planes, guns, alarms** under View switches it all off.
+- A watchtower stands on each corner. Its light wanders over the enemy's men: two thin laser lines while the sun is up, on either side of what it sees, and a searchlight after dark. It never looks at its own, and whoever moves while the light is on him sets off the alarm: the guard shouts, the siren goes and a gun answers. In the classic game it is only for show. The light picks men by where they stand, never by who they are. **Planes, guns, alarms** under View switches it all off.
 - Now and then a band strikes up, American and German by turns: Yankee Doodle, Battle Hymn of the Republic, Garryowen and The Girl I Left Behind Me; Der Hohenfriedberger, Die Wacht am Rhein, Ich hatt' einen Kameraden and Muss i denn. The game plays them itself, note by note. **Music** switches them off, or starts one straight away.
 - The game saves itself. **Carry on** on the start screen picks it up again.
 - Keyboard: arrow keys choose a square, Enter picks up and puts down, Delete takes a piece off while you place your army, Escape lets go.
 
 ## Rules
 
-Forty pieces a side on a ten by ten field with two ponds. Pieces move one square forwards, backwards or sideways.
+Forty pieces a side on a ten by ten field with two ponds. The start screen has a choice for them: **Usual** keeps them where they always lie, **Random** puts them anywhere along the two middle rows, touching (then they are one long lake) or apart, on a different map every game. Both armies always face the same water. Pieces move one square forwards, backwards or sideways.
 
 | Rank | Piece | In each army | |
 |---|---|---|---|
@@ -66,6 +66,6 @@ npm run build   # writes index.html
 npm test        # rules and computer player
 ```
 
-`src/engine.js` holds the rules, `ai.js` the computer player, `figures.js` the pieces, `battle.js` the fights, `world.js` the battlefield, `board.js` the table and ponds, `field.js` the open ground, `main.js` the game itself. `figures44.js`, `battle44.js` and `world44.js` hold what is different in 1944, `air.js` the aeroplanes, `drop.js` the parachutes, `front.js` the guns and their crews, `boom.js` the explosions, `songs.js` the songs, `europe.js` the map, `weather.js` and `light.js` the weather and the hour, `outpost.js` the watchtowers, `specials.js` the special weapons, and `era.js` says which war it is.
+`src/engine.js` holds the rules, `ai.js` the computer player, `figures.js` the pieces, `battle.js` the fights, `world.js` the battlefield, `board.js` the table and ponds, `field.js` the open ground, `main.js` the game itself. `figures44.js`, `battle44.js` and `world44.js` hold what is different in 1944, `air.js` the aeroplanes, `drop.js` the parachutes, `front.js` the guns and their crews, `boom.js` the explosions, `songs.js` the songs, `europe.js` the map, `hills.js` the hills, `weather.js` and `light.js` the weather and the hour, `outpost.js` the watchtowers, `specials.js` the special weapons, and `era.js` says which war it is.
 
 The map is made with [Natural Earth](https://www.naturalearthdata.com), which is in the public domain. Made with [three.js](https://threejs.org). Licences are in `THIRD-PARTY-LICENSES.txt`.

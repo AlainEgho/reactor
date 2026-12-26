@@ -16,296 +16,59 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
-:root{
-  --void:#05070a;
-  --bg:#0a0d12;
-  --panel:#11161e;
-  --fg:#e3e7ee;
-  --muted:#8b94a5;
-  --line:#232b38;
-  --hero:#f5c518;
-  --core:#4fb8ff;
-  --fuel:#86f06a;
-  --gamma:#efc4ff;
-  --alarm:#e5402f;
-  --display:"Chakra Petch","Bahnschrift","Segoe UI",system-ui,sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
-  color-scheme:dark;
-}
+:root{--void:#05070a;--fg:#e3e7ee;--hero:#f5c518;color-scheme:dark}
 *,*::before,*::after{box-sizing:border-box}
 html,body{height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:var(--void);touch-action:manipulation}
 body{
-  margin:0;color:var(--fg);font-family:var(--mono);font-size:15px;line-height:1.55;
+  margin:0;color:var(--fg);font-family:system-ui,"Segoe UI",sans-serif;font-size:15px;line-height:1.55;
 }
 a{color:inherit}
-.skip{
-  position:absolute;left:12px;top:12px;z-index:30;padding:10px 14px;border-radius:8px;
-  background:var(--hero);color:#12100a;font-weight:700;text-decoration:none;
-  transform:translateY(-140%);transition:transform .2s;
-}
-.skip:focus{transform:none}
-
 /* ---------- The plant: a live reactor floor behind everything ---------- */
-.hero{
-  position:relative;isolation:isolate;height:100%;height:100dvh;overflow:hidden;
-  padding:0 max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left));
-}
-#plant{position:absolute;inset:0;width:100%;height:100%;z-index:-3;display:block}
-.haze{
-  position:absolute;inset:0;z-index:-2;pointer-events:none;
-  background:
-    radial-gradient(ellipse 46% 40% at 50% 50%,rgba(5,7,10,.45),rgba(5,7,10,.78) 60%,rgba(5,7,10,.88)),
-    linear-gradient(180deg,rgba(5,7,10,.7),transparent 18%,transparent 82%,rgba(5,7,10,.88));
-}
-.rays{
-  position:absolute;left:50%;top:50%;width:260vmax;height:260vmax;translate:-50% -50%;z-index:-1;
-  pointer-events:none;opacity:.55;
-  background:repeating-conic-gradient(from 0deg,rgba(245,197,24,.07) 0 6deg,transparent 6deg 20deg);
-  mask-image:radial-gradient(circle,#000 0,rgba(0,0,0,.6) 22%,transparent 46%);
-  -webkit-mask-image:radial-gradient(circle,#000 0,rgba(0,0,0,.6) 22%,transparent 46%);
-  animation:rays 90s linear infinite;
-}
-.confetti{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
-.confetti i{
-  position:absolute;display:block;width:7px;height:7px;border-radius:50%;opacity:.7;
-  animation:drift var(--d,14s) ease-in-out var(--o,0s) infinite alternate;
-}
-.confetti i.bar{width:11px;height:4px;border-radius:2px;transform:rotate(var(--r,20deg))}
+.hero{position:relative;isolation:isolate;height:100%;height:100dvh;overflow:hidden}
+#plant{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:block}
+.haze{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(5,7,10,.62),rgba(5,7,10,.9))}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* ---------- The centre: brand, Iso, PLAY, line ---------- */
-/* Three rows: what is above the button, the button, what is below. The outer rows share the
-   space equally, so the row of three games sits on the exact middle of the screen whatever is around it. */
-.stage{
-  position:relative;z-index:1;width:100%;height:100%;
-  display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);justify-items:center;text-align:center;
+/* ---------- The games: one icon each, in a row, or a column on an upright phone ---------- */
+.games{
+  height:100%;display:flex;align-items:center;justify-content:center;gap:var(--gap);
+  --gap:clamp(20px,4.5vw,72px);--s:min(26vw,62dvh,420px);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
-.above,.below{
-  width:min(760px,100%);min-height:0;
-  display:flex;flex-direction:column;align-items:center;
-}
-.above{justify-content:flex-end;padding-top:max(16px,env(safe-area-inset-top))}
-.below{justify-content:flex-start;padding-bottom:max(44px,env(safe-area-inset-bottom))}
-.brand{
-  position:relative;margin:0 0 clamp(6px,1.6vh,14px);
-  font-family:var(--display);font-weight:700;letter-spacing:.06em;text-transform:uppercase;
-  font-size:clamp(40px,min(12.5vw,13dvh),124px);line-height:.95;
-  animation:rise .7s ease-out both;
-}
-.brand span.t{
-  position:relative;display:inline-block;
-  background:linear-gradient(180deg,#fff2b0 0%,#f5c518 48%,#e0a010 100%);
-  -webkit-background-clip:text;background-clip:text;color:transparent;
-}
-.brand span.t::before{
-  content:attr(data-t);position:absolute;inset:0;z-index:-1;
-  -webkit-text-stroke:.14em #0a0d12;color:#0a0d12;
-  text-shadow:0 .06em 0 #0a0d12,0 .1em 24px rgba(0,0,0,.55),0 0 46px rgba(245,197,24,.28);
-}
-#iso{
-  width:clamp(96px,min(24vmin,50dvh - 260px),210px);aspect-ratio:1;display:block;
-  filter:drop-shadow(0 14px 30px rgba(0,0,0,.55));
-  animation:rise .7s ease-out .06s both,bob 4.5s ease-in-out 1s infinite;
-}
-.bubble{
-  position:relative;margin:-6px 0 10px;padding:7px 13px;border-radius:14px;
-  background:#fff;color:#0a0d12;font-family:var(--display);font-weight:700;font-size:clamp(14px,2.2vw,19px);
-  animation:rise .7s ease-out .14s both;
-}
-.bubble::before{
-  content:"";position:absolute;left:50%;top:-9px;translate:-50% 0;
-  border:9px solid transparent;border-bottom-color:#fff;border-top:0;
-}
-.cta{
-  position:relative;display:flex;justify-content:center;gap:clamp(12px,4vmin,38px);margin:0;
-  animation:rise .75s ease-out .2s both;
-}
-.game{position:relative;display:grid;place-items:center;--a:#fff6c2;--b:#f5c518;--c:#b58a08;--ink:#14110a;--g:245,197,24}
-.game.chess{--a:#ff9d88;--b:#d62a2c;--c:#7c0f15;--ink:#fff;--g:229,64,47}
-.game.army{--a:#d3e2a4;--b:#7c9a3e;--c:#3c521c;--ink:#fff;--g:150,190,80}
-.app .game:not(.robo){display:none} /* the phone apps hold RoboMind only */
-.ring{
-  position:absolute;width:100%;height:100%;border-radius:50%;pointer-events:none;
-  border:2px solid rgba(var(--g),.55);animation:ping 2.4s ease-out infinite;
-}
-.chess .ring{animation-delay:.8s}.army .ring{animation-delay:1.6s}
 .play{
-  position:relative;appearance:none;border:0;cursor:pointer;text-decoration:none;
-  width:clamp(82px,min(22vmin,27vw),168px);aspect-ratio:1;border-radius:50%;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  background:radial-gradient(circle at 36% 30%,var(--a) 0,var(--b) 42%,var(--c) 100%);
-  color:var(--ink);font-family:var(--display);font-weight:700;font-size:clamp(12px,min(3vmin,3.7vw),22px);letter-spacing:.03em;text-transform:uppercase;
-  box-shadow:0 0 0 5px #0a0d12,0 0 0 9px rgba(var(--g),.75),0 18px 50px rgba(var(--g),.35),inset 0 -8px 18px rgba(0,0,0,.25);
-  transition:transform .18s ease,box-shadow .18s ease;
+  position:relative;display:block;flex:none;width:var(--s);height:var(--s);border-radius:23%;
+  box-shadow:0 0 0 3px rgba(255,255,255,.16),0 22px 60px rgba(0,0,0,.6),0 0 90px rgba(var(--g),.32);
+  transition:transform .2s ease,box-shadow .2s ease;animation:rise .6s ease-out backwards;-webkit-tap-highlight-color:transparent;
 }
-.play svg{width:38%;height:38%;fill:var(--ink)}
-.army .play{line-height:1.05}.army .play svg{width:32%;height:32%}
-.chess .play,.army .play{text-shadow:0 1px 3px rgba(0,0,0,.45)}
-.play:hover,.play:focus-visible{
-  transform:translateY(-3px) scale(1.05);outline:none;
-  box-shadow:0 0 0 5px #0a0d12,0 0 0 10px #fff,0 22px 60px rgba(var(--g),.5),inset 0 -8px 18px rgba(0,0,0,.25);
-}
+.play img{display:block;width:100%;height:100%;border-radius:inherit}
+.robo{--g:79,184,255}.chess{--g:229,64,47;animation-delay:.08s}.army{--g:232,178,92;animation-delay:.16s}
+.app .play:not(.robo){display:none} /* the phone apps hold RoboMind only */
+.app .games{--s:min(62vw,56dvh,360px)}
+.play:hover,.play:focus-visible{transform:translateY(-6px) scale(1.04);outline:none;box-shadow:0 0 0 5px #fff,0 30px 70px rgba(0,0,0,.6),0 0 120px rgba(var(--g),.6)}
 .play:active{transform:scale(.97)}
-.line{
-  margin:16px 0 0;font-family:var(--display);font-weight:700;letter-spacing:.02em;
-  font-size:clamp(20px,3.6vw,30px);line-height:1.15;
-  text-shadow:0 2px 0 #0a0d12,0 0 18px rgba(0,0,0,.8);
-  animation:rise .7s ease-out .26s both;
-}
-.sub{
-  margin:6px 0 0;color:var(--fuel);font-size:clamp(12px,1.9vw,15px);max-width:44ch;
-  text-shadow:0 1px 0 #0a0d12,0 0 14px rgba(0,0,0,.9);
-  animation:rise .7s ease-out .3s both;
-}
-.crew{
-  display:flex;gap:clamp(8px,2vw,18px);margin-top:clamp(14px,3vh,26px);flex-wrap:wrap;justify-content:center;
-  animation:rise .8s ease-out .36s both;
-}
-.crew figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px}
-.crew canvas{
-  width:clamp(52px,9vmin,76px);height:clamp(52px,9vmin,76px);border-radius:50%;
-  background:#0a0d12;box-shadow:0 0 0 4px #fff,0 8px 22px rgba(0,0,0,.6);
-}
-.crew figcaption{
-  font-family:var(--display);font-weight:700;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
-  padding:2px 8px;border-radius:999px;background:#0a0d12;border:2px solid var(--c,#fff);
-}
-.more{
-  margin-top:clamp(14px,3vh,26px);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
-  padding-bottom:2px;animation:rise .7s ease-out .42s both;
-}
-.a2hs{
-  display:none;align-items:center;gap:10px;margin-top:clamp(12px,2.4vh,20px);
-  padding:8px 14px 8px 8px;border-radius:999px;border:2px solid var(--line);
-  background:rgba(10,13,18,.82);color:var(--fg);font:inherit;cursor:pointer;
-  font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
-  animation:rise .7s ease-out .48s both;
-  -webkit-tap-highlight-color:transparent;
-}
-.a2hs img{width:36px;height:36px;border-radius:10px;display:block;flex:none;box-shadow:0 0 0 2px #0a0d12}
-.a2hs:hover,.a2hs:focus-visible{border-color:var(--hero);outline:none}
-.a2hs.show{display:inline-flex}
-.a2hs-tip{
-  display:none;position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));
-  translate:-50% 0;z-index:25;width:min(340px,calc(100% - 28px));
-  padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);
-  box-shadow:0 18px 48px rgba(0,0,0,.55);text-align:left;font-size:13px;line-height:1.45;
-}
-.a2hs-tip.open{display:block}
-.a2hs-tip strong{display:block;font-family:var(--display);font-size:15px;letter-spacing:.06em;margin:0 0 6px;color:var(--hero)}
-.a2hs-tip ol{margin:8px 0 0;padding-left:1.2em;color:var(--muted)}
-.a2hs-tip li{margin:4px 0}
-.a2hs-tip .ok{
-  margin-top:12px;width:100%;appearance:none;border:0;border-radius:999px;cursor:pointer;
-  padding:10px 14px;background:var(--hero);color:#14110a;font-family:var(--display);font-weight:700;letter-spacing:.1em;text-transform:uppercase;
-}
-.wing-tag{
-  position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));translate:-50% 0;z-index:1;
-  font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);white-space:nowrap;
-}
-.wing-tag b{color:var(--w,var(--core));font-weight:600}
+@media (max-aspect-ratio:4/5){.games{flex-direction:column;--gap:clamp(16px,3.6dvh,40px);--s:min(62vw,26dvh)}}
 
-/* Core start: the flash when a game is chosen */
-.hero.starting .play.go{transform:scale(1.12);box-shadow:0 0 0 5px #0a0d12,0 0 0 12px #fff,0 0 120px 40px rgba(var(--g),.6)}
-.hero.starting .above,.hero.starting .below,.hero.starting .wing-tag{opacity:0;transition:opacity .25s}
+/* The flash when a game is chosen */
+.hero.starting .play:not(.go){opacity:0;transition:opacity .25s}
+.hero.starting .play.go{transform:scale(1.12);box-shadow:0 0 0 6px #fff,0 0 140px 50px rgba(var(--g),.7)}
 .flash{position:fixed;inset:0;z-index:40;background:#fffbe8;opacity:0;pointer-events:none;transition:opacity .28s ease-in}
 .hero.starting~.flash{opacity:1}
-
-@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-@keyframes bob{0%,100%{translate:0 0}50%{translate:0 -6px}}
-@keyframes ping{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.45);opacity:0}}
-@keyframes rays{to{transform:translate(-50%,-50%) rotate(360deg)}}
-@keyframes drift{from{translate:0 0}to{translate:var(--dx,20px) var(--dy,-30px)}}
-
-@media (max-width:480px){
-  .play{box-shadow:0 0 0 3px #0a0d12,0 0 0 6px rgba(var(--g),.75),0 10px 28px rgba(var(--g),.35),inset 0 -6px 12px rgba(0,0,0,.25)}
-  .crew{gap:6px}
-  .crew figcaption{font-size:9px;padding:1px 5px;letter-spacing:.06em}
-}
-@media (max-height:640px){
-  .crew{display:none}.bubble{display:none}.more{display:none}
-  .brand{font-size:clamp(36px,9vw,72px)}
-  #iso{width:clamp(80px,16vmin,120px);margin-top:4px}
-  .sub{display:none}
-  .a2hs{margin-top:10px}
-}
-@media (prefers-reduced-motion:reduce){
-  .brand,#iso,.bubble,.cta,.line,.sub,.crew,.more,.ring,.rays,.confetti i{animation:none}
-  .ring{display:none}
-  .flash{transition:none}
-}
+@keyframes rise{from{opacity:0;transform:translateY(22px) scale(.94)}}
+@media (prefers-reduced-motion:reduce){.play{animation:none;transition:none}.flash{transition:none}}
 </style>
 </head>
 <body>
-<a class="skip" href="#play">Skip to play</a>
-
-<section class="hero" id="hero" aria-label="RoboMind">
+<main class="hero" id="hero">
   <canvas id="plant" aria-hidden="true"></canvas>
   <div class="haze" aria-hidden="true"></div>
-  <div class="rays" aria-hidden="true"></div>
-  <div class="confetti" id="confetti" aria-hidden="true"></div>
-
-  <div class="stage">
-    <div class="above">
-      <h1 class="brand"><span class="t" data-t="RoboMind">RoboMind</span></h1>
-      <canvas id="iso" aria-hidden="true"></canvas>
-      <div class="bubble" aria-hidden="true">Let's dig!</div>
-    </div>
-    <div class="cta">
-      <div class="game robo">
-        <span class="ring" aria-hidden="true"></span>
-        <a class="play" id="play" href="play.html#pick" aria-label="Play RoboMind">
-          <svg viewBox="-1 -1 2 2" aria-hidden="true"><path d="M.15,.26L.5,.866A1,1 0 0 1-.5,.866L-.15,.26A.3,.3 0 0 0 .15,.26Z"/><path transform="rotate(120)" d="M.15,.26L.5,.866A1,1 0 0 1-.5,.866L-.15,.26A.3,.3 0 0 0 .15,.26Z"/><path transform="rotate(240)" d="M.15,.26L.5,.866A1,1 0 0 1-.5,.866L-.15,.26A.3,.3 0 0 0 .15,.26Z"/><circle r=".18"/></svg>
-          RoboMind
-        </a>
-      </div>
-      <div class="game chess">
-        <span class="ring" aria-hidden="true"></span>
-        <a class="play" href="santa-chess/" aria-label="Play Chess">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21.5h13v-2H6zM7 18.5h11c.6-5.5-.2-9.7-3-12.3C13.6 4.9 11.9 4.2 10 4L9.3 2 7.6 4.6C5.7 6 4.7 8 4 10.3l-1 2.6c-.3.9.1 1.5.9 1.8l1.3.5c.7.3 1.3.1 1.8-.4l1.3-1.3c.8.2 1.7.1 2.6-.2-.4 2-3.7 2.7-3.9 5.2z"/></svg>
-          Chess
-        </a>
-      </div>
-      <div class="game army">
-        <span class="ring" aria-hidden="true"></span>
-        <a class="play" href="stratego/" aria-label="Play The Hidden Hand">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.500a1.200 1.200 0 0 1 2.400 0V3c4.200-2 7.300 1.800 12.600.3v9.900c-5.300 1.500-8.400-2.300-12.600-.3v8.600H5z"/></svg>
-          <span>Hidden<br>Hand</span>
-        </a>
-      </div>
-    </div>
-    <div class="below">
-      <p class="line">Dig. Grab the fuel. Don't get squashed!</p>
-      <p class="sub">Guide Iso through 19 wings. One careful tunnel at a time.</p>
-      <div class="crew" aria-label="Meet the plant">
-        <figure><canvas data-part="pellet"></canvas><figcaption style="--c:#86f06a">Pellet</figcaption></figure>
-        <figure><canvas data-part="lead"></canvas><figcaption style="--c:#f08a24">Lead</figcaption></figure>
-        <figure><canvas data-part="gamma"></canvas><figcaption style="--c:#4fb8ff">Gamma</figcaption></figure>
-        <figure><canvas data-part="neutron"></canvas><figcaption style="--c:#ff4f8b">Neutron</figcaption></figure>
-        <figure><canvas data-part="canister"></canvas><figcaption style="--c:#f5c518">Canister</figcaption></figure>
-      </div>
-      <span class="more">How it plays</span>
-      <button type="button" class="a2hs" id="a2hs" hidden aria-label="Add RoboMind to Home Screen">
-        <img src="icons/icon-192.png" width="36" height="36" alt="" decoding="async">
-        Add to Home Screen
-      </button>
-    </div>
+  <h1 class="sr">RoboMind, Chess and The Hidden Hand</h1>
+  <div class="games">
+    <a class="play robo" id="play" href="play.html#pick" title="RoboMind"><img src="icons/robomind.webp" width="768" height="768" alt="Play RoboMind"></a>
+    <a class="play chess" href="santa-chess/" title="Chess"><img src="icons/chess.webp" width="768" height="768" alt="Play Chess"></a>
+    <a class="play army" href="stratego/" title="The Hidden Hand"><img src="icons/hidden-hand.webp" width="768" height="768" alt="Play The Hidden Hand"></a>
   </div>
-  <div class="wing-tag" id="wingTag" aria-live="polite">Now showing · <b id="wingName">Fuel Hall</b></div>
-</section>
-<div class="a2hs-tip" id="a2hsTip" role="dialog" aria-label="Add to Home Screen" hidden>
-  <strong>Add RoboMind to your Home Screen</strong>
-  Tap Share, then <b>Add to Home Screen</b>. The Iso icon lands on your home screen like an app.
-  <ol>
-    <li>Tap the Share button in Safari</li>
-    <li>Choose Add to Home Screen</li>
-    <li>Confirm Add</li>
-  </ol>
-  <button type="button" class="ok" id="a2hsOk">Got it</button>
-</div>
+</main>
 <div class="flash" aria-hidden="true"></div>
 
 <script>
@@ -417,12 +180,6 @@ const D={
     });
     front.forEach(electron);
   },
-  canister:function(c,col){
-    rr(c,.32,.07,.36,.11,.03);c.fillStyle='#c9ced6';c.fill();
-    rr(c,.2,.16,.6,.76,.09);c.fillStyle=col[0];c.fill();c.strokeStyle=col[1];c.lineWidth=.04;c.stroke();
-    c.fillStyle='#f3efe4';c.fillRect(.2,.38,.6,.3);
-    trefoil(c,.5,.53,.12,'#16140c');
-  },
   reactor:function(c,open){
     c.fillStyle=open?'#071a2b':'#171a21';c.fillRect(0,0,1,1);
     rr(c,.07,.07,.86,.86,.08);c.strokeStyle=open?'#4fb8ff':'#4a5160';c.lineWidth=.05;c.stroke();
@@ -434,37 +191,6 @@ const D={
     c.globalAlpha=.18+.14*Math.sin(now/220);
     c.fillStyle='#4fb8ff';rr(c,.04,.04,.92,.92,.1);c.fill();
     c.globalAlpha=1;
-  },
-  // Iso: the game's droid. look (-1..1) is where the eye sits in the visor instead of the game's
-  // four facings, so it can follow the pointer.
-  iso:function(c,look,now,busy,rad,burst){
-    rad=rad||0;burst=burst||0;
-    if(rad>0){
-      const r=.48+.2*rad,pulse=.75+.25*Math.sin(now/170);
-      const a=c.createRadialGradient(.5,.55,.2,.5,.55,r);
-      a.addColorStop(0,'rgba(134,240,106,'+(.18*rad*pulse)+')');a.addColorStop(1,'rgba(134,240,106,0)');
-      circ(c,.5,.55,r);c.fillStyle=a;c.fill();
-    }
-    if(burst>0){circ(c,.5,.55,.42+(1-burst)*.5);c.strokeStyle='rgba(190,255,160,'+(burst*.85)+')';c.lineWidth=.03+.05*burst;c.stroke();}
-    c.strokeStyle='#9aa3b2';c.lineWidth=.035;c.beginPath();c.moveTo(.5,.16);c.lineTo(.5,.05);c.stroke();
-    circ(c,.5,.05,.045);c.fillStyle=(now%900)<450?'#86f06a':'#1f4a17';c.fill();
-    const g=c.createRadialGradient(.38,.36,.04,.5,.54,.44);
-    g.addColorStop(0,'#fff6c2');g.addColorStop(.45,'#f5c518');g.addColorStop(1,'#6e5200');
-    circ(c,.5,.55,.39);c.fillStyle=g;c.fill();
-    rr(c,.17,.42,.66,.18,.09);c.fillStyle='#141008';c.fill();
-    const lx=look*.16;
-    const eye=c.createRadialGradient(.5+lx,.51,0,.5+lx,.51,.09);
-    eye.addColorStop(0,'#f0ffe6');eye.addColorStop(.5,'#86f06a');eye.addColorStop(1,'rgba(134,240,106,0)');
-    c.fillStyle=eye;circ(c,.5+lx,.51,.09);c.fill();
-    trefoil(c,.5,.76,.075,busy&&Math.floor(now/80)%2?'#2b7d25':'#16140c');
-    if(rad>0){
-      circ(c,.5,.55,.39);c.strokeStyle='rgba(134,240,106,'+(.25+.6*rad)+')';c.lineWidth=.03;c.stroke();
-      const n=1+Math.round(rad*5);
-      for(let i=0;i<n;i++){
-        const a=now/400+i*TAU/n,d=.47+.04*Math.sin(now/150+i);
-        circ(c,.5+Math.cos(a)*d,.55+Math.sin(a)*d,.025);c.fillStyle='rgba(220,255,200,.9)';c.fill();
-      }
-    }
   },
   gamma:function(c,dir,now){
     c.save();c.translate(.5,.5);c.rotate(dir*Math.PI/2);
@@ -491,7 +217,6 @@ const D={
     c.restore();
   }
 };
-const CANISTER={red:['#dc3340','#7a101a']};
 
 // ---- The plant behind the page: an endless floor that drifts by, one wing at a time ----
 const plant=document.getElementById('plant'),pc=plant.getContext('2d');
@@ -580,70 +305,15 @@ function drawPlant(now,dt){
     if(fade>=1){theme=nextTheme;nextTheme=null;fade=0;tiles.clear();}
   }
 }
-const wingName=document.getElementById('wingName'),wingTag=document.getElementById('wingTag');
 function wearWing(k){
   themeIdx=k%WINGS.length;nextTheme=themeOf(WINGS[themeIdx]);fade=0;
-  wingName.textContent=WINGS[themeIdx][0];wingTag.style.setProperty('--w',WINGS[themeIdx][8]);
 }
-wingTag.style.setProperty('--w',WINGS[0][8]);
 let wingTimer=0;
 
-// ---- Iso in the middle, watching the pointer ----
-const isoCv=document.getElementById('iso'),ic=isoCv.getContext('2d');
-let look=0,lookTarget=0,rad=0,radTarget=0,burst=0;
-function sizeIso(){const s=Math.ceil(isoCv.clientWidth*DPR)||200;isoCv.width=isoCv.height=s;}
-function drawIso(now,dt){
-  look+=(lookTarget-look)*Math.min(1,dt/120);
-  rad+=(radTarget-rad)*Math.min(1,dt/300);
-  burst=Math.max(0,burst-dt/350);
-  const s=isoCv.width;
-  ic.setTransform(s,0,0,s,0,0);ic.clearRect(0,0,1,1);
-  D.iso(ic,look,now,false,rad,burst);
-}
 const play=document.getElementById('play');
-addEventListener('pointermove',function(e){
-  const r=isoCv.getBoundingClientRect(),cx=r.left+r.width/2;
-  lookTarget=Math.max(-1,Math.min(1,(e.clientX-cx)/(r.width*1.2)));
-  const pr=play.getBoundingClientRect(),d=Math.hypot(e.clientX-(pr.left+pr.width/2),e.clientY-(pr.top+pr.height/2));
-  radTarget=Math.max(0,Math.min(1,1-(d-pr.width/2)/(pr.width*1.6)));
-},{passive:true});
-play.addEventListener('pointerenter',function(){burst=1;});
-
-// ---- The crew stickers under the line ----
-const crew=[].map.call(document.querySelectorAll('.crew canvas'),function(cv){
-  return {cv:cv,c:cv.getContext('2d'),part:cv.dataset.part};
-});
-function drawCrew(now){
-  crew.forEach(function(m){
-    const s=m.cv.width,c=m.c;c.setTransform(s,0,0,s,0,0);
-    c.fillStyle='#0a0d12';c.fillRect(0,0,1,1);
-    c.save();c.translate(.1,.1);c.scale(.8,.8);
-    if(m.part==='pellet') D.pellet(c,(now/90)%8);
-    else if(m.part==='lead') D.lead(c,(now/140)%12);
-    else if(m.part==='gamma') D.gamma(c,1,now);
-    else if(m.part==='neutron') D.neutron(c,now);
-    else if(m.part==='canister') D.canister(c,CANISTER.red);
-    c.restore();
-  });
-}
-
-// ---- Confetti, like the posters ----
-(function(){
-  const host=document.getElementById('confetti'),cols=['#f5c518','#86f06a','#ff8c2d','#2de6ff','#ff4f8b'];
-  for(let i=0;i<44;i++){
-    const el=document.createElement('i');
-    if(i&1) el.className='bar';
-    el.style.left=(rnd(i*3.7)*100)+'%';el.style.top=(rnd(i*5.1)*100)+'%';
-    el.style.background=cols[i%cols.length];
-    el.style.setProperty('--d',(10+rnd(i*1.3)*12)+'s');el.style.setProperty('--o',(-rnd(i*2.9)*12)+'s');
-    el.style.setProperty('--dx',((rnd(i*7.7)-.5)*60)+'px');el.style.setProperty('--dy',((rnd(i*9.1)-.5)*80)+'px');
-    el.style.setProperty('--r',(rnd(i*4.4)*180)+'deg');
-    host.appendChild(el);
-  }
-})();
 
 // ---- A game is chosen: the core starts, then the game opens ----
-const games=[].slice.call(document.querySelectorAll('.game .play'));
+const games=[].slice.call(document.querySelectorAll('.play'));
 if(location.protocol==='file:') games.forEach(function(a){if(/\/$/.test(a.href)) a.href+='index.html';}); // opened from the disk, a folder has no front page
 function start(e){
   if(e.ctrlKey||e.metaKey||e.shiftKey) return; // a new tab or window
@@ -651,7 +321,7 @@ function start(e){
   e.preventDefault();
   if(hero.classList.contains('starting')) return;
   const a=e.currentTarget;
-  a.classList.add('go');hero.classList.add('starting');burst=1;radTarget=1;
+  a.classList.add('go');hero.classList.add('starting');
   setTimeout(function(){location.href=a.href;},420);
 }
 games.forEach(function(a){a.addEventListener('click',start);});
@@ -668,56 +338,26 @@ function frame(now){
   const dt=last?Math.min(50,now-last):16;last=now;
   const inView=hero.getBoundingClientRect().bottom>0;
   if(inView){
-    drawPlant(now,dt);drawIso(now,dt);drawCrew(now);
+    drawPlant(now,dt);
     wingTimer+=dt;
     if(wingTimer>9000&&!nextTheme){wingTimer=0;wearWing(themeIdx+1);}
   }
   if(reduced){running=false;return;}
   requestAnimationFrame(frame);
 }
-function sizeAll(){sizePlant();sizeIso();crew.forEach(function(m){const s=Math.ceil(m.cv.clientWidth*DPR)||120;m.cv.width=m.cv.height=s;});}
-addEventListener('resize',function(){sizeAll();if(reduced){drawPlant(performance.now(),0);drawIso(performance.now(),0);drawCrew(performance.now());}});
+addEventListener('resize',function(){sizePlant();if(reduced) drawPlant(performance.now(),0);});
 document.addEventListener('visibilitychange',function(){
   if(document.hidden){running=false;}else if(!running&&!reduced){running=true;last=0;requestAnimationFrame(frame);}
 });
-sizeAll();
+sizePlant();
 requestAnimationFrame(frame);
 
-// ---- Mobile: Add to Home Screen (Iso icon from the PWA manifest) ----
+// ---- On phones, the offline copy that also lets the browser offer Add to Home Screen ----
 (function(){
-  const btn=document.getElementById('a2hs'),tip=document.getElementById('a2hsTip'),ok=document.getElementById('a2hsOk');
-  if(!btn) return;
-  const ua=navigator.userAgent||'';
   const isNative=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
-  const standalone=matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
-  const mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||matchMedia('(pointer:coarse)').matches;
-  if(isNative||standalone||!mobile) return;
-  let deferred=null;
-  const ios=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  function show(){btn.hidden=false;btn.classList.add('show');}
-  show();
-  window.addEventListener('beforeinstallprompt',function(e){
-    e.preventDefault();deferred=e;show();
-  });
-  window.addEventListener('appinstalled',function(){
-    deferred=null;btn.hidden=true;btn.classList.remove('show');tip.hidden=true;tip.classList.remove('open');
-  });
-  btn.addEventListener('click',async function(){
-    if(deferred){
-      deferred.prompt();
-      try{await deferred.userChoice;}catch(_){}
-      deferred=null;
-      return;
-    }
-    if(ios){tip.hidden=false;tip.classList.add('open');return;}
-    tip.querySelector('strong').textContent='Add RoboMind to your Home Screen';
-    tip.querySelector('ol').innerHTML='<li>Open the browser menu</li><li>Choose Add to Home screen / Install app</li><li>Confirm with the Iso icon</li>';
-    tip.hidden=false;tip.classList.add('open');
-  });
-  ok.addEventListener('click',function(){tip.hidden=true;tip.classList.remove('open');});
-  if('serviceWorker' in navigator){
-    navigator.serviceWorker.register('./sw.js').catch(function(){});
-  }
+  const mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'')||matchMedia('(pointer:coarse)').matches;
+  if(isNative||!mobile||matchMedia('(display-mode: standalone)').matches||navigator.standalone) return;
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function(){});
 })();
 })();
 </script>

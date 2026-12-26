@@ -34,7 +34,8 @@ function drops() {
 function splashes() { // where the drops land: small rings, each time somewhere else
   const g = new THREE.InstancedBufferGeometry(), b = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), r = new Float32Array(RINGS); g.index = b.index; g.attributes.position = b.attributes.position; g.attributes.uv = b.attributes.uv; for (let i = 0; i < RINGS; i++) r[i] = (i + .5) / RINGS; g.setAttribute('r', new THREE.InstancedBufferAttribute(r, 1)); g.instanceCount = RINGS;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, uniforms: { t: { value: 0 }, rain: TOD.rain, night: TOD.night },
-    vertexShader: `attribute float r; uniform float t, rain; varying vec2 q; varying float a; float h(float x){ return fract(sin(x * 127.1) * 43758.5453); } void main(){ q = uv * 2. - 1.; float k = t * (2.2 + h(r) * 1.2) + h(r + 3.) * 9., n = floor(k), u = fract(k); vec2 p = vec2(h(r * 7. + n * .173), h(r * 13. + n * .311)) * 12.6 - 6.3; a = step(h(r + 5.), rain) * (1. - u) * .55; gl_Position = projectionMatrix * viewMatrix * vec4(position * (.05 + u * .2) + vec3(p.x, .03, p.y), 1.); }`,
+    vertexShader: `#include <hills>
+attribute float r; uniform float t, rain; varying vec2 q; varying float a; float h(float x){ return fract(sin(x * 127.1) * 43758.5453); } void main(){ q = uv * 2. - 1.; float k = t * (2.2 + h(r) * 1.2) + h(r + 3.) * 9., n = floor(k), u = fract(k); vec2 p = vec2(h(r * 7. + n * .173), h(r * 13. + n * .311)) * 12.6 - 6.3; a = step(h(r + 5.), rain) * (1. - u) * .55; gl_Position = projectionMatrix * viewMatrix * lift(vec4(position * (.05 + u * .2) + vec3(p.x, .03, p.y), 1.)); }`,
     fragmentShader: `varying vec2 q; varying float a; uniform float night; void main(){ float d = length(q); gl_FragColor = vec4(mix(vec3(.85,.9,.96), vec3(.5,.6,.8), night), a * smoothstep(.55, .8, d) * smoothstep(1., .85, d)); }` }));
   m.frustumCulled = false; m.renderOrder = 2; m.visible = false; return m;
 }
@@ -60,7 +61,7 @@ export class Weather {
     // Lightning: a soft double flicker, never more than that, and none at all for anyone who asked for less motion. The thunder comes after it.
     this.bolt *= Math.exp(-dt * 7); if (K.bolts && n.rain > .5 && !this.calm && (this.next -= dt) < 0) { this.next = any(7, 15); this.bolt = 1; this.again = .16; this.claps.push(any(.5, 2)); } if (this.again > 0 && (this.again -= dt) <= 0) this.bolt = Math.max(this.bolt, .7);
     for (let i = this.claps.length; i--;) if ((this.claps[i] -= dt) < 0) { this.claps.splice(i, 1); if (!quiet) this.sound.play('thunder'); }
-    this.sound.rain(quiet ? 0 : n.rain); if (n.rain > .1 && !this.calm && (this.ring -= dt) < 0) { this.ring = .3 / n.rain; const x = Math.random() < .5 ? -2 : 2; this.table.userData.ripple(x + any(-.8, .8), any(-.8, .8), this.world.t); }
+    this.sound.rain(quiet ? 0 : n.rain); if (n.rain > .1 && !this.calm && (this.ring -= dt) < 0) { this.ring = .3 / n.rain; const x = this.table.userData.pools[Math.random() < .5 ? 0 : 1]; this.table.userData.ripple(x + any(-.8, .8), any(-.8, .8), this.world.t); }
     this.apply();
   }
   // How much of each part of the day it is.

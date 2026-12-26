@@ -22,14 +22,20 @@ if (!existsSync(join(ROOT, 'icons'))) throw new Error('missing icons/');
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT);
 
-copyFileSync(join(ROOT, 'index.html'), join(OUT, 'index.html'));
+// The visitor counter is for the website only: privacy.html promises the apps don't carry it.
+const appPage = (name) => {
+  const page = readFileSync(join(ROOT, name), 'utf8').replace(/<!-- Cloudflare Web Analytics -->[\s\S]*?<!-- End Cloudflare Web Analytics -->\s*/, '');
+  if (/cloudflareinsights/.test(page)) throw new Error(`${name} still has the web analytics tag`);
+  return page;
+};
+writeFileSync(join(OUT, 'index.html'), appPage('index.html'));
 copyFileSync(join(ROOT, 'gamedata.txt'), join(OUT, 'gamedata.txt'));
 copyFileSync(join(ROOT, 'privacy.html'), join(OUT, 'privacy.html'));
 copyFileSync(join(ROOT, 'manifest.webmanifest'), join(OUT, 'manifest.webmanifest'));
 copyFileSync(join(ROOT, 'sw.js'), join(OUT, 'sw.js'));
 cpSync(join(ROOT, 'icons'), join(OUT, 'icons'), { recursive: true });
 
-const game = readFileSync(join(ROOT, 'play.html'), 'utf8');
+const game = appPage('play.html');
 const stamped = game.replace(/<html(?=[\s>])/, '<html data-app');
 if (stamped === game) throw new Error('play.html has no <html> tag to mark as the app');
 writeFileSync(join(OUT, 'play.html'), stamped);
