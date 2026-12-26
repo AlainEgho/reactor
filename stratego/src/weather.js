@@ -1,5 +1,5 @@
 // The weather and the hour. Here they only change how things look; what mist and mud do to the game with special weapons is in engine.js.
-// A day lasts five minutes and always begins at sunrise; the weather turns about once a minute. Switched off, everything drifts back to a clear sunrise.
+// It is night, or day, or the hours pass: then a day lasts five minutes. The weather turns about once a minute; switched off, the sky clears.
 import * as THREE from 'three';
 import { SUN, SUNRISE, TOD } from './light.js';
 
@@ -12,6 +12,7 @@ const LOOK = {
   dusk: { sky: C('#d0b4cc'), earth: C('#6e4632'), amb: .66, key: C('#ffcda4'), keyI: 3.9, low: C('#ff8a5e'), lowI: 1.4, fog: C('#7d5464'), thick: .013, env: .18, at: V(-12.5, 14.6, 5) },
   night: { sky: C('#8ea6e6'), earth: C('#2e3450'), amb: .78, key: C('#b4caff'), keyI: 2.5, low: C('#5c7ccc'), lowI: .8, fog: C('#161d33'), thick: .015, env: .14, at: V(-5, 18, 7.5) },
 };
+const FIXED = { night: .8, day: .3 }; // the hour it stays at
 const HOURS = [[0, 'dawn'], [.06, 'dawn'], [.17, 'day'], [.44, 'day'], [.56, 'dusk'], [.61, 'dusk'], [.70, 'night'], [.91, 'night'], [1, 'dawn']];
 // over: how much cloud; rain, mist, bolts: how much of each; next: what may follow
 const KIND = {
@@ -41,20 +42,21 @@ attribute float r; uniform float t, rain; varying vec2 q; varying float a; float
 }
 
 export class Weather {
-  // on: { weather, day }, both switches
+  // on.weather: a switch; on.time: 'night', 'day' or 'live'
   constructor({ stage, world, table, sound, calm }) {
-    Object.assign(this, { stage, world, table, sound, calm, on: { weather: false, day: false }, t: 0, hour: 0, live: 0, kind: 'clear', left: 22, wet: 0, bolt: 0, next: 6, claps: [], ring: 0 });
+    Object.assign(this, { stage, world, table, sound, calm, on: { weather: false, time: 'live' }, t: 0, hour: 0, goal: null, kind: 'clear', left: 22, wet: 0, bolt: 0, next: 6, claps: [], ring: 0 });
     this.now = { over: 0, rain: 0, mist: 0, bolts: 0 }; this.mix = {}; for (const k of Object.keys(LOOK.dawn)) { const v = LOOK.dawn[k]; this.mix[k] = v.clone ? v.clone() : v; }
     this.drops = drops(); this.rings = splashes(); world.scene.add(this.drops, this.rings); this.dir = V(0, 0, 0); this.grey = C('#7c8590'); this.soaked = new Map(); this.apply();
   }
   set(what, on, quick) { // pressing a switch shows something at once
-    if (this.on[what] === on) return; this.on[what] = on; if (!on) { if (what === 'weather') { this.kind = 'clear'; this.left = 22; } return; }
-    if (what === 'day') this.hour = quick ? .07 : 0; else { this.kind = 'clear'; this.left = quick ? 1.5 : 22; }
+    if (this.on[what] === on) return; this.on[what] = on; if (what === 'weather') { this.kind = 'clear'; this.left = on && quick ? 1.5 : 22; return; }
+    // The hours run ahead to the one that was asked for; when they are to pass by themselves, to just before the next change.
+    const h = this.hour, to = FIXED[on] ?? (h > .44 && h < .91 ? .9 : .43); if (quick && !this.calm) this.goal = to; else { this.hour = FIXED[on] ?? 0; this.goal = null; }
   }
   turn(kind) { const K = KIND[kind]; this.kind = kind; this.left = any(...K.sec); this.next = any(4, 7); }
   update(dt, { quiet } = {}) {
     this.t += dt; const n = this.now, ease = 1 - Math.exp(-dt * .38), W = this.on.weather;
-    if (this.on.day) this.hour = (this.hour + dt / DAY) % 1; this.live += Math.sign((this.on.day ? 1 : 0) - this.live) * Math.min(dt / 2.5, Math.abs((this.on.day ? 1 : 0) - this.live)); if (!this.on.day && !this.live) this.hour = 0;
+    if (this.goal !== null) { const left = (this.goal - this.hour + 1) % 1, step = dt * .2; if (step >= left) { this.hour = this.goal; this.goal = null; } else this.hour = (this.hour + step) % 1; } else if (this.on.time === 'live') this.hour = (this.hour + dt / DAY) % 1;
     if (W && (this.left -= dt) < 0) { const q = KIND[this.kind].next; this.turn(q[Math.floor(Math.random() * q.length)]); }
     const K = KIND[W ? this.kind : 'clear'], quick = W ? ease : 1 - Math.exp(-dt * 1.6); for (const k of ['over', 'mist', 'bolts']) n[k] += (K[k] - n[k]) * quick; n.rain += ((n.over > .5 || !K.rain ? K.rain : 0) - n.rain) * quick; for (const k in n) if (n[k] < .003) n[k] = 0;
     this.wet += (Math.min(1, n.rain * 1.6) - this.wet) * (1 - Math.exp(-dt * (n.rain > .05 ? .25 : W ? .05 : 1))); if (this.wet < .003) this.wet = 0;
@@ -65,14 +67,14 @@ export class Weather {
     this.apply();
   }
   // How much of each part of the day it is.
-  part() { const h = this.hour, w = { dawn: 0, day: 0, dusk: 0, night: 0 }; for (let i = 0; i < HOURS.length - 1; i++) { const [a, p] = HOURS[i], [b, q] = HOURS[i + 1]; if (h >= a && h <= b) { const u = ss(h, a, b); w[p] += 1 - u; w[q] += u; break; } } const l = ss(this.live, 0, 1); for (const k in w) w[k] *= l; w.dawn += 1 - l; return w; }
+  part() { const h = this.hour, w = { dawn: 0, day: 0, dusk: 0, night: 0 }; for (let i = 0; i < HOURS.length - 1; i++) { const [a, p] = HOURS[i], [b, q] = HOURS[i + 1]; if (h >= a && h <= b) { const u = ss(h, a, b); w[p] += 1 - u; w[q] += u; break; } } return w; }
   apply() {
     const { world: W, stage: S, now: n, mix: m } = this, w = this.part(), keys = Object.keys(w); this.parts = w;
     for (const k of Object.keys(LOOK.dawn)) { if (m[k].clone) { m[k][m[k].isColor ? 'setRGB' : 'set'](0, 0, 0); for (const p of keys) if (w[p]) m[k].isColor ? (m[k].r += LOOK[p][k].r * w[p], m[k].g += LOOK[p][k].g * w[p], m[k].b += LOOK[p][k].b * w[p]) : m[k].addScaledVector(LOOK[p][k], w[p]); } else m[k] = keys.reduce((a, p) => a + LOOK[p][k] * w[p], 0); }
     // The sun rises where the picture was drawn, climbs over the field and goes down on the other side.
-    const a = lerp(.1506, Math.PI + .02, Math.min(1, this.hour / .6)) + (this.hour > .6 ? (this.hour - .6) / .4 * (Math.PI + .13) : 0), s = Math.sin(a), tilt = .5 * Math.max(0, s - .15), l = ss(this.live, 0, 1); this.dir.set(SUNRISE.x * Math.cos(a) / .9887 - SUNRISE.z * tilt, s, SUNRISE.z * Math.cos(a) / .9887 + SUNRISE.x * tilt); SUN.copy(SUNRISE).lerp(this.dir, l); if (SUN.lengthSq() < .01) SUN.set(0, 1, .1); SUN.normalize();
-    const hand = S.hand, haze = n.mist * (hand ? .5 : 1), o = n.over, b = this.bolt * (hand ? .5 : 1), dim = 1 - .3 * o; TOD.day.value = w.day; TOD.night.value = w.night; TOD.dusk.value = w.dusk; TOD.over.value = o; TOD.rain.value = this.calm ? 0 : n.rain; TOD.haze.value = haze; TOD.bolt.value = b * (.35 + .65 * w.night);
-    W.hemi.color.copy(m.sky).lerp(this.grey, o * .25); W.hemi.groundColor.copy(m.earth); W.hemi.intensity = m.amb * (1 + .22 * o) + b * .7; W.key.color.copy(m.key).lerp(this.grey, o * .3 * (1 - w.night)); W.key.intensity = m.keyI * dim + b * 1.2; W.key.position.copy(m.at);
+    const a = lerp(.1506, Math.PI + .02, Math.min(1, this.hour / .6)) + (this.hour > .6 ? (this.hour - .6) / .4 * (Math.PI + .13) : 0), s = Math.sin(a), tilt = .5 * Math.max(0, s - .15); this.dir.set(SUNRISE.x * Math.cos(a) / .9887 - SUNRISE.z * tilt, s, SUNRISE.z * Math.cos(a) / .9887 + SUNRISE.x * tilt); SUN.copy(this.dir); if (SUN.lengthSq() < .01) SUN.set(0, 1, .1); SUN.normalize();
+    const hand = S.hand, pale = hand ? 1 + .35 * w.night : 1, haze = n.mist * (hand ? .5 : 1), o = n.over, b = this.bolt * (hand ? .5 : 1), dim = 1 - .3 * o; TOD.day.value = w.day; TOD.night.value = w.night; TOD.dusk.value = w.dusk; TOD.over.value = o; TOD.rain.value = this.calm ? 0 : n.rain; TOD.haze.value = haze; TOD.bolt.value = b * (.35 + .65 * w.night);
+    W.hemi.color.copy(m.sky).lerp(this.grey, o * .25); W.hemi.groundColor.copy(m.earth); W.hemi.intensity = m.amb * (1 + .22 * o) * pale + b * .7; W.key.color.copy(m.key).lerp(this.grey, o * .3 * (1 - w.night)); W.key.intensity = m.keyI * dim * pale + b * 1.2; W.key.position.copy(m.at);
     W.low.color.copy(m.low); W.low.intensity = m.lowI * (1 - .7 * o); W.low.position.set(SUN.x * 20, 6, SUN.z * 20); W.fog.color.copy(m.fog).lerp(this.grey, o * .45 * (1 - w.night)); W.fog.density = m.thick * (1 + .25 * o + .75 * haze); S.scene.environmentIntensity = m.env * (1 + .5 * this.wet); W.beamK = lerp(1, 3.2, w.night) * (1 - w.day) * (hand ? .5 : 1); W.glowK = 1 + 1.1 * w.night;
     this.drops.visible = this.rings.visible = TOD.rain.value > .01; if (this.drops.visible) { const f = S.at; this.drops.material.uniforms.t.value = this.rings.material.uniforms.t.value = this.t; this.drops.material.uniforms.mid.value.set(f.x || 0, 0, f.z || 0); }
     for (const q of W.soaks) { let k = this.soaked.get(q); if (!k) this.soaked.set(q, k = { c: q.color.clone(), r: q.roughness }); q.color.copy(k.c).multiplyScalar(1 - .3 * this.wet); q.roughness = k.r - .38 * this.wet; }

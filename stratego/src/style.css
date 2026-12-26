@@ -28,6 +28,8 @@ h1{font:700 clamp(54px,7.4vw,104px)/.9 var(--head);letter-spacing:-.03em;text-sh
 legend{font-weight:700;margin-bottom:7px}
 .opts{display:flex;flex-wrap:wrap;gap:8px}
 .pair{display:flex;flex-wrap:wrap;gap:inherit;column-gap:26px}
+@media (min-width:1000px) and (min-height:521px){#menu{width:760px}.pair{width:640px}}
+.duo{display:flex;gap:26px}.twin{display:contents}
 .opts label{position:relative;cursor:pointer}
 .opts input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
 .opts span{display:block;padding:9px 16px 10px;border-radius:3px;background:rgba(244,234,212,.13);box-shadow:inset 0 0 0 1.5px rgba(244,234,212,.38);transition:background .15s,color .15s}
@@ -175,7 +177,6 @@ dialog::backdrop{background:rgba(var(--shade),.7)}
   #tagTop{top:max(8px,env(safe-area-inset-top))}#tagBot{bottom:calc(var(--b) + 104px)}
   #bar{width:calc(100% - 16px)}#view{padding:12px}#view fieldset{grid-template-columns:7.6em auto}#view legend{font-size:14px}#view .opts{gap:6px}#view .opts span{padding:9px 9px 10px;font-size:14px}#status{font-size:14.5px;line-height:1.3}.btns{width:100%;justify-content:space-between}
   .btns button{min-width:0;flex:1;padding:7px 1px 6px;font-size:10.5px}.btns .go1{min-width:0;flex:1.35}
-  #view .live{grid-template-columns:3.6em auto}#view .live .opts{justify-content:flex-end}#view .live .opts span{padding-inline:7px}
   #kit{left:8px;right:8px;top:auto;bottom:calc(var(--b) + 102px);translate:0;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;gap:3px}#kit button{gap:1px;min-width:0;padding:4px 1px 5px;font-size:11.5px}#kit svg{width:22px;height:22px}#kit .arm{width:auto;height:70px;padding:0;margin-bottom:4px}#kit .art{inset:2px 0 13px}#kit .nm{font-size:12px;padding:8px 0 4px}#kit .sky{width:auto;height:70px;margin-bottom:4px}
   [data-kit][data-phase=play] #tagBot{bottom:calc(var(--b) + 188px)}[data-kit] #toast{bottom:calc(var(--b) + 282px)}.arms{grid-column:auto;position:absolute;right:12px;top:14px;margin:0;gap:7px}.arms svg{width:18px;height:18px}
   #tune{top:calc(max(8px,env(safe-area-inset-top)) + 112px)}
@@ -196,6 +197,7 @@ dialog::backdrop{background:rgba(var(--shade),.7)}
 @media (max-aspect-ratio:21/20) and (max-height:680px){.lead{display:none}#menu h1{font-size:38px;margin-bottom:12px}#form{gap:8px}#kit{bottom:calc(var(--b) + 98px)}#kit :is(.arm,.sky){height:56px}#kit .nm{font-size:10.5px}[data-kit][data-phase=play] #tagBot{bottom:calc(var(--b) + 170px)}[data-kit] #toast{bottom:calc(var(--b) + 262px)}}
 /* ---------- Phones on their side ---------- */
 @media (max-height:520px) and (min-aspect-ratio:21/20){
+  .twin{display:flex;gap:18px}#view .twin .live{grid-template-columns:auto auto;column-gap:10px}
   .pair{display:contents}#menu{width:min(780px,100%)}#form{grid-template-columns:auto auto;justify-content:start;column-gap:30px!important}
   #menu{justify-content:flex-start;padding-top:14px}h1{font-size:40px;max-width:none}.lead{margin:6px 0 10px;font-size:15px}#form{gap:9px}.opts span{padding:6px 12px 7px;font-size:14.5px}legend{margin-bottom:4px}
   .tag{width:150px;padding:9px 9px 8px;gap:2px 6px}.tag .face{width:28px;height:28px}.tag .nm{font-size:15px}.tag .who{font-size:11.5px}
@@ -244,3 +246,4 @@ dialog::backdrop{background:rgba(var(--shade),.7)}
   body[data-phase=setup] #hud #bar{left:calc(var(--l) + 226px)}
   #hud #view{bottom:8px}
 }
+@media (max-height:520px) and (min-aspect-ratio:21/20) and (max-width:780px){.twin{gap:10px}#view .twin .live{column-gap:6px}#view{padding-inline:9px}}

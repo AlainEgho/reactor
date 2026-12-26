@@ -27,9 +27,10 @@
       <label><input type="radio" name="level" value="easy" checked><span>Easy</span></label><label><input type="radio" name="level" value="medium"><span>Medium</span></label><label><input type="radio" name="level" value="hard"><span>Hard</span></label></div></fieldset>
     <fieldset data-ai><legend>You command</legend><div class="opts">
       <label><input type="radio" name="side" value="fr" checked><span>The Allies, first<i class="w"> move</i></span></label><label><input type="radio" name="side" value="uk"><span>The Germans</span></label><label><input type="radio" name="side" value="any"><span>Either</span></label></div></fieldset>
-    <fieldset><legend>Rules</legend><div class="opts"><label><input type="radio" name="rules" value="special" checked><span>Special weapons</span></label><label><input type="radio" name="rules" value="classic"><span>Classic</span></label></div></fieldset>
-    <div class="pair"><fieldset><legend>Ponds</legend><div class="opts"><label><input type="radio" name="map" value="usual" checked><span>Usual</span></label><label><input type="radio" name="map" value="random"><span>Random</span></label></div></fieldset>
-    <fieldset class="live"><legend>Live</legend><div class="opts"><label><input type="checkbox" data-live="weather"><span>Weather</span></label><label><input type="checkbox" data-live="day"><span>Day and night</span></label></div></fieldset></div>
+    <div class="pair"><fieldset><legend>Rules</legend><div class="opts"><label><input type="radio" name="rules" value="special" checked><span>Special weapons</span></label><label><input type="radio" name="rules" value="classic"><span>Classic</span></label></div></fieldset>
+    <div class="duo"><fieldset><legend>Ponds</legend><div class="opts"><label><input type="radio" name="map" value="usual" checked><span>Usual</span></label><label><input type="radio" name="map" value="random"><span>Random</span></label></div></fieldset>
+    <fieldset class="live"><legend>Weather</legend><div class="opts"><label><input type="checkbox" data-live="weather"><span>Live</span></label></div></fieldset></div>
+    <fieldset><legend>Time</legend><div class="opts"><label><input type="radio" name="time" value="live" checked><span>Live</span></label><label><input type="radio" name="time" value="night"><span>Night</span></label><label><input type="radio" name="time" value="day"><span>Day</span></label></div></fieldset></div>
     <div class="go"><button class="main" id="start">Start game</button><button type="button" class="second" id="resume" hidden>Carry on</button></div>
     <button type="button" class="link" id="who">How to play</button>
   </form>
@@ -50,7 +51,8 @@
       <fieldset><legend>Pieces look at</legend><div class="opts"><label><input type="radio" name="faces" value="1"><span>Me</span></label><label><input type="radio" name="faces" value="0"><span>The enemy</span></label></div></fieldset>
       <fieldset><legend>Watch fights</legend><div class="opts"><label><input type="radio" name="near" value="1"><span>Close up</span></label><label><input type="radio" name="near" value="0"><span>From above</span></label></div></fieldset>
       <fieldset class="raids"><legend>Planes, guns, alarms</legend><div class="opts"><label><input type="radio" name="raids" value="1"><span>Now and then</span></label><label><input type="radio" name="raids" value="0"><span>Never</span></label></div></fieldset>
-      <fieldset class="live"><legend>Live</legend><div class="opts"><label><input type="checkbox" data-live="weather"><span>Weather</span></label><label><input type="checkbox" data-live="day"><span>Day and night</span></label></div></fieldset>
+      <div class="twin"><fieldset><legend>Time</legend><div class="opts"><label><input type="radio" name="time" value="live" checked><span>Live</span></label><label><input type="radio" name="time" value="night"><span>Night</span></label><label><input type="radio" name="time" value="day"><span>Day</span></label></div></fieldset>
+      <fieldset class="live"><legend>Weather</legend><div class="opts"><label><input type="checkbox" data-live="weather"><span>Live</span></label></div></fieldset></div>
       <fieldset><legend>Armies</legend><div class="opts"><label><input type="radio" name="era" value="1"><span>1944</span></label><label><input type="radio" name="era" value="0"><span>Waterloo</span></label></div></fieldset>
     </form>
     <p id="status"></p>
