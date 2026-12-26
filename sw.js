@@ -1,5 +1,5 @@
 /* RoboMind: tiny service worker so mobile browsers can offer Add to Home Screen. */
-const CACHE = 'robomind-shell-v5';
+const CACHE = 'robomind-shell-v6';
 const SHELL = [
   './',
   './index.html',

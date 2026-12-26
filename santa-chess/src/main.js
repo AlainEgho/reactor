@@ -64,7 +64,7 @@ function useTheme(id) {
 }
 // Building a world takes a moment, so say so before the page goes quiet.
 async function switchTheme(id) {
-  const box = $('loading'); if (!sets[id]) { box.firstElementChild.textContent = THEMES[id].loading; document.body.classList.remove('ready'); await new Promise(r => setTimeout(r, 420)); }
+  const box = $('loading'); if (!sets[id]) { document.documentElement.dataset.world = id; box.querySelector('p').textContent = THEMES[id].loading; document.body.classList.remove('ready'); await new Promise(r => setTimeout(r, 420)); }
   useTheme(id); if (phase === 'menu') menuView(); sync(); paint(); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
 }
 
@@ -384,6 +384,7 @@ function castRows() {
 }
 
 async function main() {
+  await new Promise(r => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 150); }); // let the loader show before the heavy work
   await Promise.all(['700 40px "Sansita Swashed Variable"', '400 16px "Sansita"', '700 16px "Sansita"', '600 40px "Bodoni Moda Variable"', '400 16px "Libre Caslon Text"', '700 16px "Libre Caslon Text"', '400 40px "Metamorphous"', '400 16px "Alegreya"', '700 16px "Alegreya"', '700 40px "Grenze Gotisch Variable"', '400 16px "Grenze"', '700 16px "Grenze"'].map(f => document.fonts.load(f))).catch(() => {});
   try { stage = new Stage($('board'), calm); } catch { $('loading').innerHTML = '<p>This game needs WebGL, and this browser has it switched off. Turn on hardware acceleration in the browser settings, then reload.</p>'; return; }
   marks = new Markers(stage.scene); shade = new ContactShadows(stage.scene); trail = new Trail(stage.scene); ai.init();

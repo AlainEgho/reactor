@@ -7,11 +7,13 @@
 <meta name="description" content="3D chess in four worlds: Santa against the Grinch, Napoleon against Wellington at Waterloo, Odin’s Vikings against Loki and the dead, or a last kingdom against an orc warband.">
 <meta name="theme-color" content="#1a1733">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 23C6 11 13 4 21 5c5 1 7 6 6 11l-3-3 1 10z' fill='%23c4161f'/%3E%3Crect x='3' y='21' width='25' height='7' rx='3.5' fill='%23fff4e4'/%3E%3Ccircle cx='27' cy='17' r='3.5' fill='%23fff4e4'/%3E%3C/svg%3E">
-<style>/*CSS*/</style>
+<style>/*LOADER*/</style>
 </head>
 <body data-phase="menu">
+<div id="loading" role="status"><span class="pic"></span><span class="bar"><i></i></span><p>Setting up the board…</p></div>
+<script>/*WORLD*/</script>
+<style>/*CSS*/</style>
 <canvas id="board" tabindex="0" role="application" aria-label="Chess board. Arrow keys choose a square, Enter picks up or places a piece, Escape lets go."></canvas>
-<div id="loading"><p>Setting up the board…</p></div>
 <p id="live" class="sr" aria-live="polite"></p>
 
 <main id="menu">

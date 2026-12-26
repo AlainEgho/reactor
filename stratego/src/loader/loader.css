@@ -1,0 +1,14 @@
+/* The first thing the page shows: small, and complete before the fonts and the game arrive. */
+:root{--l1:#15110e;--l2:#54391f;--l3:#ffc566;--pic:url(1944.webp)}
+:root[data-world="1815"]{--l1:#15110e;--l2:#4a3420;--l3:#f0c060;--pic:none}
+body{margin:0;background:var(--l1)}
+#loading{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;color:#f4ead4;background:radial-gradient(circle at 50% 44%,var(--l2),var(--l1) 65%);font:600 19px/1.35 Georgia,"Times New Roman",serif;transition:opacity .4s}
+#loading p{margin:0;max-width:30em}
+#loading .pic{width:min(38vmin,190px);aspect-ratio:1;border-radius:23%;background:var(--pic) center/cover;box-shadow:0 0 0 3px rgba(255,255,255,.18),0 18px 50px rgba(0,0,0,.55),0 0 80px var(--l3);animation:l-bob 1.8s ease-in-out infinite alternate}
+#loading .bar{width:min(56vmin,240px);height:8px;border-radius:9px;overflow:hidden;background:rgba(255,255,255,.14)}
+#loading .bar i{display:block;width:45%;height:100%;border-radius:inherit;background:linear-gradient(90deg,transparent,var(--l3) 35%,#fff);animation:l-run 1.25s cubic-bezier(.45,.1,.55,.9) infinite}
+@keyframes l-bob{from{transform:translateY(5px) scale(.97)}to{transform:translateY(-5px) scale(1.02)}}
+@keyframes l-run{from{transform:translateX(-110%)}to{transform:translateX(240%)}}
+@keyframes l-dim{from{opacity:.35}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#loading .pic{animation:none}#loading .bar i{width:100%;animation:l-dim 1.6s ease-in-out infinite alternate}}
+.ready #loading{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .6s,visibility 0s .6s}

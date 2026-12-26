@@ -14,7 +14,7 @@ export const ease = {
 
 export class Stage {
   constructor(canvas, calm) {
-    this.calm = calm; this.canvas = canvas; this.tweens = new Set(); this.last = 0; this.rush = 1; this.onFrame = []; this.jolt = 0;
+    this.calm = calm; this.canvas = canvas; this.tweens = new Set(); this.last = 0; this.rush = 1; this.onFrame = []; this.jolt = 0; this.hand = false; // hand: on a phone, where shaking and glare hide more than they add
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
@@ -87,7 +87,7 @@ export class Stage {
     for (const q of ['az', 'el', 'dist', 'y', 'x', 'z']) this.at[q] += (this.goal[q] - this.at[q]) * k;
     for (const q of ['x', 'y']) this.shift[q] += (this.shiftGoal[q] - this.shift[q]) * k;
     // A thump from a gun or a hard landing shakes the view for a moment.
-    this.jolt *= Math.exp(-dt * 7); const q = this.jolt > .02 && !this.calm ? this.jolt * 9 : 0;
+    this.jolt *= Math.exp(-dt * 7); const q = this.jolt > .02 && !this.calm ? this.jolt * (this.hand ? 5 : 9) : 0;
     this.place(this.camera, this.at, q ? { x: this.shift.x + Math.sin(now * .071) * q, y: this.shift.y + Math.cos(now * .093) * q } : this.shift);
     for (const f of this.onFrame) f(dt);
     if (this.level < 2) this.composer.render(dt); else this.renderer.render(this.scene, this.camera);

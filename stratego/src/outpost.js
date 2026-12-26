@@ -55,16 +55,16 @@ export class Outposts {
     const l = this.prey(q.side), all = l.reduce((s, x) => s + x[2], 0); let r = Math.random() * all, z = l[l.length - 1]; for (const x of l) if ((r -= x[2]) < 0) { z = x; break; } q.a.copy(q.p); if (z) q.b.set(z[0] + any(-.3, .3), 0, z[1] + any(-.3, .3)); q.t = 0; q.T = .7 + q.a.distanceTo(q.b) * .5; q.stay = any(.8, 2.4);
   }
   update(dt, { go, night = 0, day = 0, dawn = 1, now = 0, near } = {}) {
-    this.dot = 2 * this.stage.at.dist * .3057 / innerHeight; const L = this.laser = soft(clamp((day + dawn - .35) / .3, 0, 1)); this.lit = !!go; for (const q of Object.values(this.teams)) {
+    this.dot = 2 * this.stage.at.dist * .3057 / innerHeight; const L = this.laser = soft(clamp((day + dawn - .35) / .3, 0, 1)); this.lit = !!go; const soften = this.stage.hand; for (const q of Object.values(this.teams)) {
       q.alarm = Math.max(0, q.alarm - dt); const loud = q.alarm > 0, w = q.up;
       if (loud && q.mark?.parent) { q.b.copy(q.mark.position).setY(0); q.p.lerp(q.b, 1 - Math.exp(-dt * 7)); q.a.copy(q.p); q.t = 1; q.stay = 1; } else { q.mark = null; if (q.t < 1) { q.t = Math.min(1, q.t + dt / q.T); q.p.lerpVectors(q.a, q.b, soft(q.t)); } else if (go && (q.stay -= dt) < 0) this.aim(q); }
       if (!loud && (q.shift -= dt) < 0) q.dark = true; if (q.dark && q.k < .02) { q.dark = false; q.shift = any(16, 26); q.up = q.own.find(o => o !== q.up); q.p.set(any(-3, 3), 0, -q.side * any(1.5, 4)); q.t = 1; q.stay = 0; } // the other tower takes over
       const want = go && !q.dark ? 1 : 0; q.k += clamp(want - q.k, -dt * 1.6, dt * 1.6); const beat = loud ? .5 + .5 * Math.cos((SHOUT - q.alarm) * 7.2) : 0; q.tint.copy(WHITE).lerp(RED, loud ? .35 + .5 * beat : 0);
       const head = w.g.position.clone().add(LAMP), to = q.p, d = to.clone().sub(head), len = d.length(); d.normalize(); w.want = Math.atan2(d.x, d.z); w.tilt = Math.asin(-d.y); head.addScaledVector(d, .13);
-      const show = q.k * (loud ? 1.25 : 1); q.spot.visible = true; q.spot.intensity = show * (5 + 1.4 * day + 2.6 * night) * (1 - L * .72); q.spot.color.copy(q.tint); q.spot.position.copy(head); q.spot.target.position.copy(to); q.spot.target.updateMatrixWorld(); q.spot.angle = Math.atan(SIZE / len);
-      q.beam.visible = show > .01; q.beam.position.copy(head); q.beam.lookAt(to); q.beam.scale.set(SIZE, SIZE, len); q.beam.material.uniforms.k.value = show * (near ? .05 : .12 + .10 * night) * (1 - L * .2); q.beam.material.uniforms.c.value.copy(q.tint);
+      const show = q.k * (loud ? 1.25 : 1); q.spot.visible = true; q.spot.intensity = show * (5 + 1.4 * day + 2.6 * night) * (1 - L * .72) * (soften ? .6 : 1); q.spot.color.copy(q.tint); q.spot.position.copy(head); q.spot.target.position.copy(to); q.spot.target.updateMatrixWorld(); q.spot.angle = Math.atan(SIZE / len);
+      q.beam.visible = show > .01; q.beam.position.copy(head); q.beam.lookAt(to); q.beam.scale.set(SIZE, SIZE, len); q.beam.material.uniforms.k.value = show * (near ? .05 : .12 + .10 * night) * (1 - L * .2) * (soften ? .4 : 1); q.beam.material.uniforms.c.value.copy(q.tint);
       const R = q.ray, ray = show * L * (near ? .3 : 1); R.g.visible = ray > .01; if (R.g.visible) {
-        R.k.value = Math.min(1, ray) * (loud ? .6 : .34); R.c.value.copy(LASER).lerp(RED, loud ? .75 * beat : 0); R.eye.position.copy(head); const f = Math.hypot(d.x, d.z) || 1, n = Math.max(.006, .7 * this.dot);
+        R.k.value = Math.min(1, ray) * (loud ? .6 : .34) * (soften && !loud ? .62 : 1); R.c.value.copy(LASER).lerp(RED, loud ? .75 * beat : 0); R.eye.position.copy(head); const f = Math.hypot(d.x, d.z) || 1, n = Math.max(.006, .7 * this.dot);
         R.rays.forEach((r, i) => { const e = (i ? 1 : -1) * SIZE; r.position.copy(head); r.lookAt(to.x + d.z / f * e, .02, to.z - d.x / f * e); r.scale.set(n, n, Math.hypot(len, SIZE)); });
       }
       for (const o of q.own) { const on = o === w && go, y = on ? o.want : o.rest + Math.sin(now * .3 + o.o) * .5, turn = Math.atan2(Math.sin(y - o.yaw), Math.cos(y - o.yaw)), cry = loud && o === w; o.yaw += turn * (1 - Math.exp(-dt * 9)); o.pitch += ((on ? o.tilt : .1) - o.pitch) * (1 - Math.exp(-dt * 9)); o.l.rotation.set(o.pitch, o.yaw, 0);

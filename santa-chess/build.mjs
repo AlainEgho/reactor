@@ -24,7 +24,14 @@ const css = [
   readFileSync('src/style.css', 'utf8'),
 ].join('\n');
 
+// The loader carries its pictures inside, so none of them comes late.
+const pic = name => `url(data:image/webp;base64,${readFileSync(`src/loader/${name}.webp`).toString('base64')})`;
+const loader = readFileSync('src/loader/loader.css', 'utf8').replace(/url\((\w+)\.webp\)/g, (_, name) => pic(name));
+const others = ['war', 'norse', 'orcs'].map(w => `:root[data-world="${w}"]{--pic:${pic(w)}}`).join('\n');
+
 const html = readFileSync('src/index.html', 'utf8')
+  .replace('/*LOADER*/', () => loader + others)
+  .replace('/*WORLD*/', () => readFileSync('src/loader/world.js', 'utf8').trim())
   .replace('/*CSS*/', () => css)
   .replace('/*JS*/', () => '/* Includes three.js (MIT, three.js authors) and the Sansita, Bodoni Moda, Libre Caslon Text, Metamorphous, Alegreya, Grenze and Grenze Gotisch fonts (OFL 1.1). */\n' + app.replace(/<\/script/gi, '<\\/script'));
 writeFileSync('index.html', html);

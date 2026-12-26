@@ -7,11 +7,13 @@
 <meta name="description" content="Two hidden armies meet in Normandy at sunrise. Find the enemy’s flag before they find yours. A 3D game for one or two players.">
 <meta name="theme-color" content="#15110e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23f3c566'/%3E%3Ccircle cx='16' cy='16' r='12.5' fill='%231c3d8c'/%3E%3Cpath d='M11 25V8m1 0c4-2 7 2 11 0v8c-4 2-7-2-11 0' fill='%23fffaf0' stroke='%23fffaf0' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
-<style>/*CSS*/</style>
+<style>/*LOADER*/</style>
 </head>
 <body data-phase="menu">
+<div id="loading" role="status"><span class="pic"></span><span class="bar"><i></i></span><p>The sun is coming up over Normandy…</p></div>
+<script>/*WORLD*/</script>
+<style>/*CSS*/</style>
 <canvas id="board" tabindex="0" role="application" aria-label="Battlefield. Arrow keys choose a square, Enter picks up or places a piece, Escape lets go."></canvas>
-<div id="loading"><p>The sun is coming up over Normandy…</p></div>
 <p id="live" class="sr" aria-live="polite"></p>
 <div id="bars" aria-hidden="true"><i></i><i></i></div>
 
@@ -57,6 +59,7 @@
       <button id="clear" type="button"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12H6.2zM9 8V5h6v3M10 12v5M14 12v5"/></svg>Clear</button>
       <button id="lastArmy" type="button"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2"/></svg>Last army</button>
       <button id="ready" type="button" class="go1"><svg viewBox="0 0 24 24"><path d="M6 21V4m0 0c5-3 7 3 13 0v9c-6 3-8-3-13 0"/></svg>To battle</button>
+      <div class="extra" id="extra">
       <button id="hint" type="button"><svg viewBox="0 0 24 24"><path d="M3 15 16 7l2.5 4L5.5 19zM16 7l3-2 2.5 4-3 2M9 17l-2 4m4-5 3 5"/></svg>Hint</button>
       <button id="turn" type="button"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/></svg>Turn</button>
       <button id="who2" type="button"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5h.01"/><circle cx="12" cy="12" r="9"/></svg>Ranks</button>
@@ -64,6 +67,8 @@
       <button id="sound" type="button" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="m17 9.5 5 5m0-5-5 5"/></svg>Sound</button>
       <button id="music" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/><path class="off" d="M3 3l18 18"/></svg>Music</button>
       <button id="home" type="button"><svg viewBox="0 0 24 24"><path d="m3 12 9-8 9 8M6 10v10h12V10"/></svg>Menu</button>
+      </div>
+      <button id="more" type="button" aria-expanded="false" aria-controls="extra" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.800v2.600M12 18.600v2.600M2.800 12h2.600M18.600 12h2.600M5.500 5.500l1.800 1.800M16.700 16.700l1.800 1.800M18.500 5.500l-1.800 1.800M7.300 16.700l-1.800 1.800"/><circle cx="12" cy="12" r="6.700"/></svg>Settings</button>
     </div>
   </nav>
 </div>
