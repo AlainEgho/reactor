@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { Kit, rand } from './kit.js';
 import { canvasTexture } from './board.js';
 import { FR, UK, TEAM, rider, cannon, flag, tricolour, union } from './figures.js';
-import { ranker as ranker44, starsStripes, army } from './figures44.js';
+import { ranker as ranker44 } from './figures44.js';
+import { ARMY } from './armies.js';
 import { barrage, fieldGun, clutter44, parked, column, searchlights } from './world44.js';
 import { WW2 } from './era.js';
 import { SUN, TOD, TOD_GLSL } from './light.js';
@@ -102,7 +103,7 @@ function farm() {
   return k;
 }
 function tent(c) {
-  const k = new Kit(), a = WW2 ? (c.fr ? '#9a955c' : '#85929b') : '#e4dcc6', b = WW2 ? (c.fr ? '#7d7a45' : '#6b7882') : c.fr ? '#4a6fb8' : '#b8514c';
+  const k = new Kit(), a = WW2 ? (c.hat ? c.leg : c.us ? '#9a955c' : '#85929b') : '#e4dcc6', b = WW2 ? (c.hat ? c.cloak : c.us ? '#7d7a45' : '#6b7882') : c.fr ? '#4a6fb8' : '#b8514c';
   const cone = new THREE.ConeGeometry(1.1, 1.5, 16, 1, true); k.add('cloth', cone, a, { p: [0, 1.15, 0], paint: (x, y, z, col, i) => { if (Math.floor(i / 6) % 4 === 0) col.set(b); } });
   k.cyl('cloth', a, [0, .22, 0], 1.1, 1.14, .46, { seg: 16 }); k.add('cloth', new THREE.ConeGeometry(.34, 1.05, 3), '#2a2019', { p: [0, .5, 1.0], r: [-.24, 0, 0], s: [1, 1, .3] });
   k.cyl('cloth', '#5a3d27', [0, 1.98, 0], .03, .03, .3); k.add('cloth', new THREE.ConeGeometry(.1, .36, 4), b, { p: [.18, 2.05, 0], r: [0, 0, -Math.PI / 2], s: [1, 1, .3] });
@@ -280,7 +281,7 @@ export class World {
     }
   }
   colours() {
-    for (const [x, z, f, n] of WW2 ? [[0, 16.4, starsStripes, [54, 39]], [0, -16.4, army, [42, 30]], [10.9, 11.2, union, [56, 36]], [-10.9, -11.2, army, [42, 30]]] : [[0, 16.4, tricolour, [24, 10]], [0, -16.4, union, [56, 36]], [10.9, 11.2, tricolour, [24, 10]], [-10.9, -11.2, union, [56, 36]]]) {
+    for (const [x, z, f, n] of WW2 ? [[0, 16.4, 1], [0, -16.4, -1], [10.9, 11.2, 1], [-10.9, -11.2, -1]].map(([x, z, s], i) => { const [f, ...n] = i === 2 && ARMY[1].key === 'us' ? [union, 56, 36] : i === 3 && ARMY[-1].key === 'us' ? [union, 56, 36] : ARMY[s].flag; return [x, z, f, n]; }) : [[0, 16.4, tricolour, [24, 10]], [0, -16.4, union, [56, 36]], [10.9, 11.2, tricolour, [24, 10]], [-10.9, -11.2, union, [56, 36]]]) {
       const k = new Kit(); k.cyl('cloth', '#5b3d26', [0, 1.15, 0], .018, .024, 2.3); k.ball('metal', '#f0b64c', [0, 2.33, 0], .045); flag(k, [0, 1.98, 0], .86, .56, f, ...n);
       const m = k.mesh(); m.castShadow = false; m.position.set(x, groundAt(x, z) - .05, z); m.scale.setScalar(2); m.rotation.y = z > 0 ? -.35 : .3; this.scene.add(m);
     }

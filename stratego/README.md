@@ -1,20 +1,22 @@
 # The Hidden Hand
 
-Two hidden armies meet in Normandy in 1944, at sunrise. Neither side knows who stands where. Find the enemy's flag before they find yours.
+Two hidden armies meet in Normandy in 1944, at sunrise: the Allies and the Germans, or any two of seven. Neither side knows who stands where. Find the enemy's flag before they find yours.
 
 **Play:** open `index.html` in a browser. It is one file and needs no network.
 
 - Against the computer (easy, medium, hard) or a friend on the same device. When the device changes hands, every piece goes back under its cloak.
+- **Seven armies** (1944): Allies, Germans, Japanese, Russians, Arabs, Turks and Armenians. Tap *Your army* or *Against* on the start screen, then a card: its flag waves, its commander stands in front of it and its band plays a few bars. Each has its own men, commanders, tank, car, aeroplanes, flag, marks, music and alarm call in its own language. The first side wears blue bands and the second red ones, whoever they are. The rules are the same for all (`src/armies.js`: who they are; `src/guests.js`: how they look; `src/muster.js`: the choosing).
 - Place all forty pieces yourself: pick a kind in the tray and tap squares, or drag it onto the field. **Fill** places whoever is left, **Last army** brings back the line-up from your previous game, and dragging a piece back to the tray takes it off again.
 - On a phone the armies' name tags with the piece counts are left out, the special weapons are small, and Hint, Turn, Ranks, View, Sound, Music and Menu wait behind one **Settings** button.
 - The loader (`src/loader/`) comes first in the page, with its own picture for each war, so it shows before the fonts and the game have arrived.
-- **View** holds how the field looks, and is remembered: the ground (a flat battlefield with faintly scratched squares, the same field as hilly terrain with height lines, or the general's map table; the hills change nothing in the rules), the blue and red stands and dots (none, or shown), who the pieces look at (you or the enemy), whether the camera goes in close for fights, whether there are planes and guns, and which armies you see: 1944, or Waterloo. Changing the armies keeps your game.
+- **View** holds how the field looks, and is remembered: the ground (the general's map table to begin with, or a flat battlefield with faintly scratched squares, or the same field as hilly terrain with height lines; the hills change nothing in the rules), the blue and red stands and dots (none, or shown), who the pieces look at (you or the enemy), whether the camera goes in close for fights, whether there are planes and guns, and which armies you see: 1944, or Waterloo. Changing the armies keeps your game.
 - Every fight is played out on the board, seen from above. Choose **Close up** under View to have the camera go in for it; a tap speeds it up.
 - The war goes on around the board. Two howitzers and a cannon on each side, with their crews, load and fire; when a piece is beaten, the guns of the winners answer. Transports drop soldiers, crates and now and then a jeep by parachute; bombers and dive bombers come over in between. It is only for show: everything comes down beside the squares or in a pond, and no piece is ever lost to it.
 - **Time** and **Weather**, on the start screen and under **View**. Time is Live (a day of five minutes, from sunrise to a night with moon and stars), or it stays Night or Day. With live weather, about once a minute it turns to sun, cloud, mist, rain or a thunderstorm; off, the sky stays clear. In the classic game neither changes the rules.
+- **Losses show beside the board** (1944). When an army has lost a quarter of its men, an enemy aeroplane bombs its first cannon; at half, the next one; at three quarters, artillery brings down both its outposts, which catch nobody any more, and its last cannon. The ruins burn for the rest of the game (`src/ruin.js`). On an upright screen guns and outposts stand behind their own army.
 - The ground under the squares shows Europe, in shades of the earth: coasts, great rivers and mountains, north away from the Allies. It has no borders, since those of today are not those of 1944 or 1815.
 - A watchtower stands on each corner. Its light wanders over the enemy's men: two thin laser lines while the sun is up, on either side of what it sees, and a searchlight after dark. It never looks at its own, and whoever moves while the light is on him sets off the alarm: the guard shouts, the siren goes and a gun answers. In the classic game it is only for show. The light picks men by where they stand, never by who they are. **Planes, guns, alarms** under View switches it all off.
-- Now and then a band strikes up, American and German by turns: Yankee Doodle, Battle Hymn of the Republic, Garryowen and The Girl I Left Behind Me; Der Hohenfriedberger, Die Wacht am Rhein, Ich hatt' einen Kameraden and Muss i denn. The game plays them itself, note by note. **Music** switches them off, or starts one straight away.
+- Now and then a band strikes up, on one side and then the other. The guests play Sakura Sakura, Kalinka, the Volga Boatmen, Mozart's Rondo alla Turca and tunes written for this game in the manner of each country, on koto, balalaika, oud, zurna and duduk, all made by the browser. The Americans and the Germans play Yankee Doodle, Battle Hymn of the Republic, Garryowen and The Girl I Left Behind Me; Der Hohenfriedberger, Die Wacht am Rhein, Ich hatt' einen Kameraden and Muss i denn. The game plays them itself, note by note. **Music** switches them off, or starts one straight away.
 - The game saves itself. **Carry on** on the start screen picks it up again.
 - Keyboard: arrow keys choose a square, Enter picks up and puts down, Delete takes a piece off while you place your army, Escape lets go.
 
@@ -56,7 +58,7 @@ In this game live weather and the watchtowers count too, as long as they are swi
 
 - **Mist:** nobody sees who moves. No boot is left behind, and a scout can run without giving himself away.
 - **Mud**, after heavy rain: a tank or jeep that has just moved rests for a turn, and scouts get no further than three squares.
-- **Lasers and searchlights** (1944): whoever moves while an enemy light is on him is recognised.
+- **Lasers and searchlights** (1944): whoever moves while an enemy light is on him is recognised for the enemy's next turn. After it he is under his cloak again, unless he ran or fought.
 
 The computer plays only from what its side can see. It never looks under your cloaks.
 

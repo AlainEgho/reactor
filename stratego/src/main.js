@@ -4,8 +4,10 @@ import { arrange, think as consider } from './ai.js';
 import { Stage, ease } from './stage.js';
 import { World } from './world.js';
 import { makeBoard, Markers, ContactShadows, at, squareAt } from './board.js';
-import { makePiece, dress, stands, portraits, TITLE, WHO, SIDE, VEHICLE } from './figures.js';
+import { makePiece, dress, stands, portraits, TITLE, WHO, SIDE, TEAM, VEHICLE } from './figures.js';
 import { WW2 } from './era.js';
+import { ARMY, PAIR, pairOf, possessive } from './armies.js';
+import { muster } from './muster.js';
 import { Air } from './air.js';
 import { Front } from './front.js';
 import { groundAt } from './world.js';
@@ -15,6 +17,7 @@ import { Badges, badgeURL } from './badges.js';
 import { blow } from './kit.js';
 import { sound } from './sound.js';
 import { Weather } from './weather.js';
+import { Ruins } from './ruin.js';
 import { HILL, hill, meet as meetGround } from './hills.js';
 import { WEAPON, ICON, weaponArt, scan, strike, screen as smokeScreen, drift } from './specials.js';
 import { Outposts } from './outpost.js';
@@ -32,7 +35,7 @@ let game = new Game(), cfg = { mode: 'ai', level: 'easy', human: 1 };
 let phase = 'menu';   // menu | setup | curtain | play | over
 let me = 0;           // whose eyes we see through: 1, -1, or 0 while the device changes hands
 let fighters = [];   // the two in a close-up; anyone who would stand in front of them ducks out of the picture
-let busy = false, turnId = 0, view = 1, sel = -1, legal = [], hover = -1, cursor = -1, hint = null, closeUps = true, faces = true, rough = true, discs = false, hills = false, raids = true, air = null, front = null, tray = 0, news = '', after = null;
+let busy = false, turnId = 0, view = 1, sel = -1, legal = [], hover = -1, cursor = -1, hint = null, closeUps = true, faces = true, rough = true, discs = false, hills = false, raids = true, air = null, front = null, ruins = null, tall = false, tray = 0, news = '', after = null;
 let refit = false, aiming = null, smokeAt = -1; // the special weapon in hand, and whom the smoke is for while a partner is being chosen
 const men = new Map(); // square -> mesh
 // Which way a piece looks: at the player holding the device, or at the enemy.
@@ -58,21 +61,29 @@ function put(s) { const p = game.cells[s], m = makePiece(p.side, shown(p)); m.po
 function sync() { table.userData.ponds(game.ponds); idle.clear(); stage.settle(); for (const m of men.values()) stage.scene.remove(m); men.clear(); for (let s = 0; s < 100; s++) if (game.cells[s]) put(s); }
 // Put cloaks on and take them off, according to who is looking.
 function recloak() { idle.clear(); for (const [s, m] of men) { const r = shown(game.cells[s]); if (m.userData.shows !== r) dress(m, m.userData.side, r); } }
+// Whom a tower caught is a stranger again once the enemy has had his turn: back under the cloak, with a wisp of smoke.
+function vanish() { for (const [s, m] of men) { const p = game.cells[s], r = p && shown(p); if (!p || r || !m.userData.shows) continue; idle.stop(m); dress(m, p.side, 0); if (!calm) for (let i = 0; i < 5; i++) world.puff(at(s).setY(.25 + i * .14), { size: .42, alpha: .5, rise: .25, life: 1.1, color: '#e9e2d2', wide: .22 }); } }
 const MINE = TITLE[BOMB].toLowerCase(), rankName = (side, r) => WHO[side][r] + (r < BOMB ? `, rank ${r}` : '');
 
 // The map table or the bare field; pieces on coloured stands or on their own feet. Whoever is in the middle of something changes at the next chance.
-let stale = false; function scenery(again) { table.userData.ground(rough); stands(discs); marks.colours(discs); badges.plain = !discs; front?.seat(); posts?.seat(!rough); stale ||= !!again; }
+let stale = false; function scenery(again) { table.userData.ground(rough); stands(discs); marks.colours(discs); badges.plain = !discs; seats(); stale ||= !!again; }
+// The guns and the outposts stand beside the board, or on an upright screen behind the armies.
+function seats() { if (!posts) return; tall = portrait() && phase !== 'menu'; front.seat(tall); posts.seat(!rough, tall); air.keep = [...front.guns.map(g => g.root), ...posts.towers.map(w => w.g)].map(g => g.position.clone().setY(0)); }
+// A gun or the outposts have been hit.
+function loss(side, n) {
+  const own = cfg.mode === 'ai' ? side === cfg.human : null, S = SIDE[side]; const t = n < 3 ? own === null ? `${S} have lost a cannon` : own ? `They bombed your ${n > 1 ? 'second ' : ''}cannon` : `Your plane hit their ${n > 1 ? 'second ' : ''}cannon` : own === null ? `The outposts of ${S.replace('The', 'the')} are gone` : own ? 'Your outposts are gone' : 'Their outposts are gone: nobody watches you now'; toast(t, 3200); say(t);
+}
 function restand() { if (!stale || busy) return; stale = false; idle.clear(); for (const m of men.values()) dress(m, m.userData.side, m.userData.shows); }
 
 // ---------- The outposts ----------
 // Where the light of one side can look for the other: every man, but rather one with room to move. Who he is plays no part.
 function huntable(side) { const l = []; for (let s = 0; s < 100; s++) { const p = game.cells[s]; if (!p || p.side === side) continue; const v = at(s), free = [s - 10, s + 10, file(s) ? s - 1 : -1, file(s) < 9 ? s + 1 : -1].some(q => q >= 0 && q < 100 && !isLake(q, game.ponds) && game.cells[q]?.side !== p.side); l.push([v.x, v.z, free ? 5 : 1]); } return l.length ? l : [[(Math.random() - .5) * 8, -side * (1.5 + Math.random() * 3), 1]]; }
-let crier = null; function alarm(tower, side) { const el = $('alarm'); el.dataset.side = side; el.classList.add('on'); crier = { tower, end: performance.now() + 3400 }; sound.alarm(side); front?.salute(side); }
+let crier = null; function alarm(tower, side) { const el = $('alarm'); el.dataset.side = side; el.textContent = WW2 ? ARMY[side].say : 'Alarm! Alarm!'; el.classList.add('on'); crier = { tower, end: performance.now() + 3400 }; sound.alarm(side); front?.salute(side); }
 function callOut(near) { const el = $('alarm'); if (performance.now() > crier.end || phase === 'menu') { el.classList.remove('on'); crier = null; return; } el.classList.toggle('far', near); const v = crier.tower.g.position.clone(); v.y += 1.95 + hill(v.x, v.z); v.project(stage.camera); const tag = $('tagTop').getBoundingClientRect(), up = portrait(), w = el.offsetWidth / 2 + 8, x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight; el.style.transform = `translate(${Math.min(innerWidth - w, Math.max(up ? w : tag.right + w, x))}px,${Math.min(innerHeight - 160, Math.max(el.offsetHeight + 8 + (up ? tag.bottom : 0), y))}px) translate(-50%,-100%)`; }
 
 // ---------- A turn ----------
 const mine = () => !busy && (phase === 'setup' || (phase === 'play' && game.winner === null && game.turn === me));
-const save = () => store.set('game', { game: game.save(), cfg, phase: phase === 'setup' ? 'setup' : 'play', me });
+const save = () => store.set('game', { game: game.save(), cfg, ...(WW2 && { armies: PAIR }), phase: phase === 'setup' ? 'setup' : 'play', me });
 
 async function play(from, to) {
   if (busy || phase !== 'play') return; const id = ++turnId, gone = () => id !== turnId; busy = true; clearSel(); hint = null; hover = -1;
@@ -80,7 +91,7 @@ async function play(from, to) {
   const kit = { stage, world, sound: { play: (...x) => { if (!gone()) sound.play(...x); } } }, goal = at(to), dir = goal.clone().sub(at(from)).normalize();
   if (!foe) {
     men.set(to, a); if (unseen) { const S = [at(from), goal]; while (S.length < 6) { const s = Math.floor(Math.random() * 100); if (!isLake(s, game.ponds)) S.push(at(s)); } a.visible = false; a.position.copy(goal); await drift(kit, S); a.visible = true; } else await march({ ...kit, m: a, to: goal, rank: ra }); if (gone()) return; if (!ra && p.seen) await unveil({ ...kit, m: a, side: p.side, rank: p.rank }); if (gone()) return;
-    if (Math.abs(Math.sin((a.rotation.y - yawOf(p.side)) / 2)) > .03) turn(stage, a, yawOf(p.side)); if (!unseen) kit.sound.play('move'); news = e.lit ? `The ${posts.laser > .5 ? 'laser' : 'searchlight'} caught ${an(TITLE[p.rank].toLowerCase())} of ${SIDE[p.side].replace('The', 'the')} at ${name(to)}.` : e.veiled ? `${SIDE[p.side]} moved somebody in the mist.` : p.seen && !ra ? `${SIDE[p.side]} sent a ${WW2 ? 'scout racing' : 'skirmisher running'} to ${name(to)}.` : `${SIDE[p.side]} moved from ${name(from)} to ${name(to)}.`; say(news); if (e.lit) toast(p.side === me && cfg.mode === 'ai' ? `They have seen your ${TITLE[p.rank].toLowerCase()}` : `Caught in the light: ${an(TITLE[p.rank].toLowerCase())}`, 2600);
+    if (Math.abs(Math.sin((a.rotation.y - yawOf(p.side)) / 2)) > .03) turn(stage, a, yawOf(p.side)); if (!unseen) kit.sound.play('move'); news = e.lit ? `The ${posts.laser > .5 ? 'laser' : 'searchlight'} caught ${an(TITLE[p.rank].toLowerCase())} of ${SIDE[p.side].replace('The', 'the')} at ${name(to)}.` : e.veiled ? `${SIDE[p.side]} moved somebody in the mist.` : p.seen && !ra ? `${SIDE[p.side]} sent a ${WW2 ? 'scout racing' : 'skirmisher running'} to ${name(to)}.` : `${SIDE[p.side]} moved from ${name(from)} to ${name(to)}.`; say(news); if (e.lit) toast(p.side === me && cfg.mode === 'ai' ? `They see your ${TITLE[p.rank].toLowerCase()} for one turn` : `Caught in the light: ${an(TITLE[p.rank].toLowerCase())}`, 2600);
   } else {
     const near = closeUps && !calm; if (!near) stage.rush = 1.5; if (near) body.classList.add('near'); fighters = near ? [a, d] : []; await march({ ...kit, m: a, to: goal.clone().addScaledVector(dir, WW2 ? -1 : -.76), rank: ra }); if (gone()) return;
     await meet({ ...kit, a, d, A: p.rank, D: foe.rank, result: e.result, veiled: { a: !ra, d: !rd }, near, on: w => { if (gone()) return; if (w === 'known') versus(e, p.side); if (w === 'result') verdict(e, p.side); } }); if (gone()) return;
@@ -92,7 +103,7 @@ async function play(from, to) {
 }
 // What follows every turn, whether somebody moved or a weapon was used.
 async function after1(id, pause) {
-  stage.rush = 1; busy = false; skyNow(); paint(); hud(); if (game.winner !== null) return finish();
+  stage.rush = 1; busy = false; if (game.winner === null) vanish(); skyNow(); paint(); hud(); if (game.winner !== null) return finish();
   if (cfg.mode === 'two') { await stage.wait(pause); if (id === turnId) curtain(game.turn, () => { show('play'); startTurn(); }); } else { if (pause > 1) await stage.wait(1.2); if (id === turnId) computer(); }
 }
 const an = w => (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w;
@@ -125,7 +136,7 @@ const MUDTEXT = () => `Mud: ${WW2 ? 'tanks and jeeps' : 'colonels and majors'} r
 function tell(e, side) {
   const A = TITLE[e.rank].toLowerCase(), D = TITLE[e.foe].toLowerCase(), S = SIDE[side];
   if (e.foe === FLAG) return `${S} took the flag!`; if (e.foe === BOMB) return e.result > 0 ? `${S} cleared a ${MINE} at ${name(e.to)}.` : `${S} lost a ${A} to a ${MINE} at ${name(e.to)}.`;
-  return e.result > 0 ? `${S}’s ${A} beat ${an(D)} at ${name(e.to)}.`.replace('French’s', 'French').replace('British’s', 'British').replace(/(Allies|Germans)’s/, '$1’') : e.result < 0 ? `${S} attacked with ${an(A)} and lost to ${an(D)} at ${name(e.to)}.` : `Both sides lost ${an(A)} at ${name(e.to)}.`;
+  return e.result > 0 ? `${possessive(S)} ${A} beat ${an(D)} at ${name(e.to)}.` : e.result < 0 ? `${S} attacked with ${an(A)} and lost to ${an(D)} at ${name(e.to)}.` : `Both sides lost ${an(A)} at ${name(e.to)}.`;
 }
 function endClose() { fighters = []; body.classList.remove('near'); $('versus').classList.remove('on'); stage.rush = 1; home(); }
 function versus(e, side) { // the French always stand on the left
@@ -189,7 +200,7 @@ function ready() {
   if (!mine() || phase !== 'setup' || !full()) return; sound.wake(); clearSel(); tray = 0; stage.settle(); const army = game.ranks(me); store.set('army', army); game.place(me, army);
   if (cfg.mode === 'two') { if (me > 0) curtain(-1, () => setup(-1), true); else curtain(1, () => { show('play'); opening(); startTurn(); }, 2); return; } show('play'); opening(); skyNow(); save(); recloak(); home(); paint(); hud(); computer();
 }
-function opening() { news = ''; if (air) { air.wait = 7 + Math.random() * 4; front.wait = 3.5; } sound.play('begin'); toast('To battle!', 1700); if (!calm) world.parade(true, 1); }
+function opening() { news = ''; if (air) { air.wait = 7 + Math.random() * 4; front.wait = 3.5; } sound.play('begin', cfg.mode === 'two' ? 1 : cfg.human); toast('To battle!', 1700); if (!calm) world.parade(true, 1); }
 function startTurn() { me = view = game.turn; skyNow(); recloak(); home(); paint(); hud(); save(); }
 // While the device changes hands, everybody is under a cloak.
 function curtain(side, next, stageOf) {
@@ -244,7 +255,7 @@ function wire(c) {
 const overTray = e => !!document.elementsFromPoint(e.clientX, e.clientY).find(x => x.id === 'tray');
 function dropBack() { const m = sel >= 0 && men.get(sel); if (m) m.position.copy(at(sel)); hover = -1; }
 function zoom(k) { stage.drift = false; stage.goal.dist = THREE.MathUtils.clamp(stage.goal.dist * k, (stage.fit || 20) * .35, (stage.fit || 20) * 1.4); }
-const portrait = () => innerWidth < innerHeight * 1.05, HAND = matchMedia('(max-aspect-ratio:21/20) and (max-width:700px),(max-height:520px) and (min-aspect-ratio:21/20)'); // a phone: see the end of style.css
+const portrait = () => innerWidth < innerHeight * 1.05, HAND = matchMedia('(max-aspect-ratio:21/20) and (max-width:700px),(max-height:520px) and (min-aspect-ratio:21/20)'), TOUCH = matchMedia('(hover:none) and (pointer:coarse)'); // a phone: see the end of style.css
 function home(o) { stage.look(view > 0 ? 0 : Math.PI, (portrait() ? 66 : 57) - (hills ? portrait() ? 12 : 13 : 0), o); }
 
 // ---------- What the page shows ----------
@@ -269,32 +280,39 @@ function kitHud() {
   for (const [id, side] of [['tagTop', -view], ['tagBot', view]]) { const el = $(id).querySelector('.arms'), k = KIT.map(w => game.kit[side][w]).join(''); if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = KIT.map(w => `<svg viewBox="0 0 24 24" role="img" class="${game.kit[side][w] ? '' : 'out'}" aria-label="${WEAPON[w]}, ${game.kit[side][w] ? 'ready' : 'used'}"><title>${WEAPON[w]}, ${game.kit[side][w] ? 'ready' : 'used'}</title>${ICON[w]}</svg>`).join(''); } }
   const own = cfg.mode === 'two' ? game.turn : cfg.human; for (const b of $('kit').children) { const w = b.dataset.kit; if (!w) { b.hidden = !game.sky[b.dataset.sky]; continue; } const left = game.kit[own][w]; b.disabled = !left || !mine(); b.classList.toggle('used', !left); b.setAttribute('aria-pressed', aiming === w); b.setAttribute('aria-label', `${WEAPON[w]}, ${left ? 'one use' : 'used'}`); }
 }
-function show(p) { phase = p; body.dataset.phase = p; if (game.kit && (p === 'play' || p === 'curtain' || p === 'over')) body.dataset.kit = 1; else delete body.dataset.kit; $('menu').hidden = p !== 'menu'; $('hud').hidden = p === 'menu'; $('over').hidden = $('curtain').hidden = true; }
+function show(p) { phase = p; body.dataset.phase = p; if (posts && tall !== (portrait() && p !== 'menu')) seats(); if (game.kit && (p === 'play' || p === 'curtain' || p === 'over')) body.dataset.kit = 1; else delete body.dataset.kit; $('menu').hidden = p !== 'menu'; $('hud').hidden = p === 'menu'; $('over').hidden = $('curtain').hidden = true; }
 function parade(ponds = game.ponds) { game = new Game().place(1, arrange(Math.random, ponds)).place(-1, arrange(Math.random, ponds)); game.ponds = [...ponds]; } // for the start screen
 function toMenu() {
-  turnId++; busy = false; fighters = []; clearSel(); hint = null; hover = cursor = -1; body.classList.remove('near'); $('versus').classList.remove('on'); $('toast').classList.remove('on'); stage.rush = 1; show('menu'); me = 0; const s = store.get('game'); $('resume').hidden = !s?.game; parade(); sync(); paint(); menuView(); $('start').focus({ preventScroll: true });
+  ruins?.clear(); turnId++; busy = false; fighters = []; clearSel(); hint = null; hover = cursor = -1; body.classList.remove('near'); $('versus').classList.remove('on'); $('toast').classList.remove('on'); stage.rush = 1; show('menu'); me = 0; const s = store.get('game'); $('resume').hidden = !s?.game; parade(); sync(); paint(); menuView(); $('start').focus({ preventScroll: true });
 }
 const menuView = () => stage.cinema(stage.at.az, { dist: 12.6, el: 8, y: 2.25 });
 function begin(c, saved) {
   turnId++; busy = false; fighters = []; body.classList.remove('near'); $('versus').classList.remove('on'); hint = null; cursor = hover = sel = -1; legal = []; cfg = c; news = ''; stage.rush = 1; let to = 'setup'; if (saved) { game = Game.load(saved.game); to = saved.phase; } else { parade(c.map === 'random' ? randomPonds(Math.random, game.ponds) : PONDS); if (c.kit) game.arm(); for (const s of cfg.mode === 'two' ? [...homeSquares(1), ...homeSquares(-1)] : homeSquares(cfg.human)) game.cells[s] = null; }
+  ruins?.clear(); if (saved) ruins?.count(game.lost, true);
   if (to === 'setup') { me = view = saved?.me || (cfg.mode === 'two' ? 1 : cfg.human); phase = 'setup'; sync(); setup(me); save(); if (!saved) toast('Place your army', 1900); }
   else if (cfg.mode === 'two') { phase = 'curtain'; me = 0; sync(); curtain(game.turn, () => { show('play'); startTurn(); }, game.log.length ? 0 : 2); } else { me = view = cfg.human; phase = 'play'; sync(); show('play'); skyNow(); home(); paint(); hud(); computer(); }
   if (phase !== 'curtain') $('board').focus({ preventScroll: true });
 }
+// Two other armies than the ones on the field: remember who, and come back with them. The page is quick to load, it carries everything inside.
+function comeBack(pair, then) { store.set('armies', pair); for (const [k, x] of Object.entries(then)) store.set(k, x); body.classList.remove('ready'); location.reload(); }
+function enlist(c) {
+  if (!WW2) return begin(c); const f = $('form'), mine = f.elements.mine.value, foe = f.elements.foe.value, pair = c.mode === 'two' || c.human > 0 ? [mine, foe] : [foe, mine]; store.set('pick', [mine, foe]); if (String(pair) === String(PAIR)) begin(c); else comeBack(pair, { go: c });
+}
 function castRows() {
   const NOTE = { [MARSHAL]: 'Beats everyone. Only a spy who strikes first, or a mine, can stop him.', [GENERAL]: 'Second only to the marshal.', [COLONEL]: WW2 ? 'Commands from the hatch of a tank.' : 'Heavy cavalry.', [MAJOR]: 'Beats every company officer.', [CAPTAIN]: 'Good for finding out who is who.', [LIEUTENANT]: WW2 ? 'Beats sergeants, engineers and scouts.' : 'Beats sergeants, sappers and skirmishers.', [SERGEANT]: WW2 ? 'Beats engineers and scouts.' : 'Beats sappers and skirmishers.', [MINER]: `The only one who can clear a ${MINE}.`, [SCOUT]: WW2 ? 'Drives any distance in a straight line, and may attack at the end of it. That gives him away.' : 'Runs any distance in a straight line, and may attack at the end of it. Running gives him away.', [SPY]: 'Beats the marshal, but only when attacking. Loses to everyone else.', [BOMB]: 'Never moves. Blows up anyone who attacks it, except ' + (WW2 ? 'an engineer.' : 'a sapper.'), [FLAG]: 'Never moves. Lose it and you lose the game.' };
   const heavies = WW2 ? 'tank or jeep' : 'colonel or major'; $('armRows').innerHTML = [['radar', `Shows you one hidden enemy for the rest of the game. For a ${MINE} or the flag it only says that it doesn’t move, not which of the two it is.`], ['missile', `Destroys a ${heavies} anywhere on the field, if you already know who it is.`], ['smoke', 'Hides one of your men the enemy knows, marked with an eye. In the smoke he may change places with a hidden man next to him.']].map(([w, t]) => `<li><span class="arm" data-kit="${w}"><span class="art" style="background-image:url(${pics[w]})"></span></span><div><b>${WEAPON[w]}</b><p>${t}</p></div></li>`).join('');
-  $('skyText').textContent = `With live weather on, it counts in this game. In the mist nobody sees who moves: no boot is left behind, and a running scout stays hidden. After heavy rain the ground is mud: a ${heavies} that has just moved rests for a turn, and scouts get no further than three squares.` + (WW2 ? ' And whoever moves between the two yellow laser lines of an enemy tower, or at night in the enemy’s searchlight, is recognised.' : '');
+  $('skyText').textContent = `With live weather on, it counts in this game. In the mist nobody sees who moves: no boot is left behind, and a running scout stays hidden. After heavy rain the ground is mud: a ${heavies} that has just moved rests for a turn, and scouts get no further than three squares.` + (WW2 ? ' And whoever moves between the two yellow laser lines of an enemy tower, or at night in the enemy’s searchlight, is recognised for one turn, and then hidden again. An army that has lost a quarter of its men sees a cannon beside the board bombed, at half the next one, and at three quarters artillery destroys its outposts: from then on they catch nobody.' : '');
   $('castRows').innerHTML = ORDER.map(r => `<li><img class="rk" src="${badgeURL(1, r)}" alt="${r < BOMB ? r : ''}"><img class="pic" src="${pics[20 + r]}" alt=""><img class="pic" src="${pics[-20 + r]}" alt=""><div><b>${TITLE[r]}</b><em>${COUNT[r]} in each army</em><p>${NOTE[r]}</p></div></li>`).join('');
 }
 function ui() {
   const form = $('form'), v = k => new FormData(form).get(k), last = store.get('cfg'); if (last) for (const k of ['mode', 'level', 'side', 'rules', 'map']) { const el = form.querySelector(`[name=${k}][value="${last[k]}"]`); if (el) el.checked = true; }
-  const flip = () => { for (const f of form.querySelectorAll('[data-ai]')) f.hidden = v('mode') !== 'ai'; }; form.onchange = flip; flip(); sound.on = store.get('sound') !== false; let musicOn = WW2 ? store.get('songs') ?? sound.on : store.get('music') === true; closeUps = store.get('near') === true; faces = store.get('faces') !== false; rough = store.get('ground') !== false; hills = rough && store.get('hills') === true; HILL.value = hills ? 1 : 0; discs = store.get('discs') === true; raids = store.get('raids') !== false; if (WW2) sound.music = musicOn; const wake = () => { sound.wake(); if (musicOn && !WW2) sound.setMusic(true); };
-  form.onsubmit = e => { e.preventDefault(); wake(); store.set('cfg', { mode: v('mode'), level: v('level'), side: v('side'), rules: v('rules'), map: v('map') }); begin({ map: v('map'), mode: v('mode'), level: v('level'), kit: v('rules') === 'special', human: v('side') === 'uk' ? -1 : v('side') === 'any' ? (Math.random() < .5 ? 1 : -1) : 1 }); };
-  $('resume').onclick = () => { wake(); const s = store.get('game'); try { begin(s.cfg, s); } catch { store.set('game', null); toMenu(); } };
+  const flip = () => { for (const f of form.querySelectorAll('[data-ai]')) f.hidden = v('mode') !== 'ai'; }; form.onchange = flip; flip(); sound.on = store.get('sound') !== false; let musicOn = WW2 ? store.get('songs') ?? sound.on : store.get('music') === true; closeUps = store.get('near') === true; faces = store.get('faces') !== false; rough = store.get('ground') === true; hills = rough && store.get('hills') === true; HILL.value = hills ? 1 : 0; discs = store.get('discs') === true; raids = store.get('raids') !== false; if (WW2) sound.music = musicOn; const wake = () => { sound.wake(); if (musicOn && !WW2) sound.setMusic(true); };
+  form.onsubmit = e => { e.preventDefault(); wake(); store.set('cfg', { mode: v('mode'), level: v('level'), side: v('side'), rules: v('rules'), map: v('map') }); enlist({ map: v('map'), mode: v('mode'), level: v('level'), kit: v('rules') === 'special', human: v('side') === 'uk' ? -1 : v('side') === 'any' ? (Math.random() < .5 ? 1 : -1) : 1 }); };
+  if (WW2) { const hall = muster({ form, value: v, calm, sound, pick: store.get('pick') || (store.get('cfg')?.side === 'uk' ? [PAIR[1], PAIR[0]] : PAIR) }); form.onchange = () => { flip(); hall.labels(); }; }
+  $('resume').onclick = () => { wake(); const s = store.get('game'); if (WW2 && String(pairOf(s?.armies)) !== String(PAIR)) return comeBack(pairOf(s?.armies), { reopen: true }); try { begin(s.cfg, s); } catch { store.set('game', null); toMenu(); } };
   const lamps = () => { $('sound').setAttribute('aria-pressed', sound.on); $('music').setAttribute('aria-pressed', musicOn); }; lamps();
   $('sound').onclick = () => { sound.wake(); sound.on = !sound.on; store.set('sound', sound.on); if (WW2 && store.get('songs') == null) { musicOn = sound.on; sound.setMusic(musicOn); } lamps(); sound.play('pick'); }; $('music').onclick = () => { sound.wake(); musicOn = !musicOn; store.set(WW2 ? 'songs' : 'music', musicOn); sound.setMusic(musicOn, .2); lamps(); };
-  if (WW2) sound.songs.heard = s => { const el = $('tune'); el.classList.toggle('on', !!s); if (!s) return; el.dataset.side = s.side; el.innerHTML = `<b>${s.name}</b><span>${s.side > 0 ? 'American' : 'German'} band</span>`; clearTimeout(el.t); el.t = setTimeout(() => el.classList.remove('on'), 6000); };
+  if (WW2) sound.songs.heard = s => { const el = $('tune'); el.classList.toggle('on', !!s); if (!s) return; el.dataset.side = s.side; el.innerHTML = `<b>${s.name}</b><span>${ARMY[s.side].adj} band</span>`; clearTimeout(el.t); el.t = setTimeout(() => el.classList.remove('on'), 6000); };
   { // how the field looks: every choice shows at once
     const V = $('view'), B = $('viewBtn'), open = on => { V.hidden = !on; B.setAttribute('aria-expanded', on); }; for (const [k, v] of Object.entries({ ground: rough, discs, faces, near: closeUps, raids, era: WW2 })) V.elements[k].value = k === 'ground' && hills ? '2' : v ? '1' : '0'; scenery(); B.onclick = () => open(V.hidden); V.onsubmit = e => e.preventDefault();
     for (const el of document.querySelectorAll('[data-live]')) { const k = el.dataset.live, twins = document.querySelectorAll(`[data-live=${k}]`); el.checked = store.get('live-' + k) ?? !calm; weather.set(k, el.checked); el.onchange = e => { e.stopPropagation(); for (const q of twins) q.checked = el.checked; store.set('live-' + k, el.checked); weather.set(k, el.checked, true); sound.play('pick'); if (k === 'weather' && !el.checked && mine() && phase === 'play') { clearSel(); skyNow(); paint(); hud(); } }; }
@@ -322,31 +340,31 @@ function ui() {
 }
 
 // The page is written for 1944; for 1815 a few words change.
-function words() { body.dataset.era = WW2 ? 1944 : 1815; if (WW2) return; const L = document.querySelectorAll('[name=side] + span'); L[0].firstChild.data = 'The French, first'; L[1].textContent = 'The British'; }
+function words() { body.dataset.era = WW2 ? 1944 : 1815; if (WW2) return; document.querySelector('.armies').remove(); $('sideL').textContent = 'You command'; const L = document.querySelectorAll('[name=side] + span'); L[0].firstChild.data = 'The French, first'; L[1].textContent = 'The British'; }
 words();
 async function main() {
   await new Promise(r => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 150); }); // let the loader show before the heavy work
   await Promise.all(['700 40px "Bodoni Moda Variable"', '400 16px "Libre Caslon Text"', '700 16px "Libre Caslon Text"'].map(f => document.fonts.load(f))).catch(() => {});
   try { stage = new Stage($('board'), calm); } catch { $('loading').innerHTML = '<p>This game needs WebGL, and this browser has it switched off. Turn on hardware acceleration in the browser settings, then reload.</p>'; return; }
-  pics = portraits(224); Object.assign(pics, weaponArt()); world = new World(calm); table = makeBoard(world); stage.scene.add(world.scene, table); stage.scene.fog = world.fog; world.boom = k => { if (phase !== 'menu') sound.play(k); }; weather = new Weather({ stage, world, table, sound, calm }); marks = new Markers(stage.scene); shade = new ContactShadows(stage.scene); badges = new Badges(stage.scene); idle = new Idle(world, stage, sound); if (WW2) { const c = { stage, world, sound: { play: (k, ...a) => { if (phase !== 'menu') sound.play(k, ...a); } }, table, height: (x, z) => rough ? heightAt(x, z) : Math.max(Math.abs(x), Math.abs(z)) < 6.3 ? -.08 : groundAt(x, z), hit: startle }; air = new Air(c); front = new Front({ ...c, air }); front.seat(); stage.head = 1.75; posts = new Outposts({ ...c, prey: huntable, shout: alarm }); for (const w of posts.towers) air.keep.push(w.g.position.clone().setY(0)); } ai.init(); castRows();
+  pics = portraits(224); Object.assign(pics, weaponArt()); world = new World(calm); table = makeBoard(world); stage.scene.add(world.scene, table); stage.scene.fog = world.fog; world.boom = k => { if (phase !== 'menu') sound.play(k); }; weather = new Weather({ stage, world, table, sound, calm }); marks = new Markers(stage.scene); shade = new ContactShadows(stage.scene); badges = new Badges(stage.scene); idle = new Idle(world, stage, sound); if (WW2) { const c = { stage, world, sound: { play: (k, ...a) => { if (phase !== 'menu') sound.play(k, ...a); } }, table, height: (x, z) => rough ? heightAt(x, z) : Math.max(Math.abs(x), Math.abs(z)) < 6.3 ? -.08 : groundAt(x, z), hit: startle }; air = new Air(c); front = new Front({ ...c, air }); front.seat(); stage.head = 1.75; posts = new Outposts({ ...c, prey: huntable, shout: alarm }); ruins = new Ruins({ ...c, air, front, posts, teams: TEAM, tell: loss }); seats(); } ai.init(); castRows();
   const eye = new THREE.Vector3(), line = new THREE.Vector3(), off = new THREE.Vector3(); function clearView(dt) {
     if (fighters.length) { eye.copy(stage.camera.position); line.copy(fighters[0].position).lerp(fighters[1].position, .5).setY(.5); line.sub(eye); }
     for (const m of men.values()) { let want = 1; if (fighters.length && !fighters.includes(m)) { off.copy(m.position).setY(.5).sub(eye); const t = off.dot(line) / line.lengthSq(); if (t < .93 && off.addScaledVector(line, -Math.max(0, t)).length() < .55 + .55 * t) want = 0; } const k = m.userData.duck ?? 1, n = m.userData.duck = k + Math.sign(want - k) * Math.min(Math.abs(want - k), dt * 5); if (k !== n || n < 1) { m.scale.setScalar(Math.max(.001, n)); m.visible = n > .02; } }
   }
   stage.lift = hill; let wait = 16, duck = 9; stage.onFrame.push(dt => {
-    stage.hand = HAND.matches; stage.bloom.strength = stage.hand ? .2 : .4; world.update(dt); if (stage.hand) world.flash.intensity = Math.min(world.flash.intensity, 45); weather.update(dt, { quiet: phase === 'menu' }); world.px(innerHeight * stage.ratio / (2 * Math.tan(17 * Math.PI / 180))); restand(); marks.group.visible = (phase === 'play' || phase === 'curtain' || phase === 'setup') && !body.classList.contains('near'); if (HILL.value !== +hills) { HILL.value = calm ? +hills : THREE.MathUtils.clamp(HILL.value + (hills ? dt : -dt) * .9, 0, 1); if (HILL.value === +hills && refit) { refit = false; if (phase === 'menu') menuView(); else if (phase !== 'over' && !body.classList.contains('near')) home(); } } const now = world.t, resting = !busy && !calm && phase !== 'over'; if (!calm) { table.userData.live(now); blow(now); }
+    stage.hand = HAND.matches; stage.touch = stage.hand || TOUCH.matches; stage.bloom.strength = stage.hand ? .2 : .4; world.update(dt); if (stage.hand) world.flash.intensity = Math.min(world.flash.intensity, 45); weather.update(dt, { quiet: phase === 'menu' }); world.px(innerHeight * stage.ratio / (2 * Math.tan(17 * Math.PI / 180))); restand(); marks.group.visible = (phase === 'play' || phase === 'curtain' || phase === 'setup') && !body.classList.contains('near'); if (HILL.value !== +hills) { HILL.value = calm ? +hills : THREE.MathUtils.clamp(HILL.value + (hills ? dt : -dt) * .9, 0, 1); if (HILL.value === +hills && refit) { refit = false; if (phase === 'menu') menuView(); else if (phase !== 'over' && !body.classList.contains('near')) home(); } } const now = world.t, resting = !busy && !calm && phase !== 'over'; if (!calm) { table.userData.live(now); blow(now); }
     if (!resting) for (const m of men.values()) { if (calm && !busy) m.rotation.y = yawOf(m.userData.side); m.userData.yaw = m.rotation.y; } else for (const [s, m] of men) { // everyone breathes a little; the piece you pick up is keen to go
       const on = s === sel && !drag?.moved, o = file(s) * 1.7 + row(s) * .9, yaw = m.userData.yaw = ease1(m.userData.yaw, yawOf(m.userData.side), 1 - Math.exp(-dt * 7)); if (on) { m.position.y = .07 + Math.abs(Math.sin(now * 5)) * .12; m.rotation.set(0, yaw + Math.sin(now * 4) * .25, Math.sin(now * 8) * .04); } else if (!idle.on.has(m) && !(s === sel)) m.rotation.set(0, yaw + Math.sin(now * .8 + o) * .04, m.userData.shows ? 0 : Math.sin(now * 1.3 + o) * .018);
     }
     if (resting && sel >= 0 && phase === 'play') for (const s of legal) { const m = men.get(s); if (m) m.rotation.z += Math.sin(now * 38 + s) * .03; }
     if (!calm && phase !== 'over') idle.update(dt, [...men].filter(([s]) => s !== sel).map(q => q[1]), !busy);
-    if (air) { hop(dt); const o = { go: !calm && raids && (phase === 'menu' || phase === 'play') && !body.classList.contains('near'), menu: phase === 'menu', now }; air.update(dt, o); front.update(dt, o); const near = body.classList.contains('near'); posts.update(dt, { go: !calm && raids && phase !== 'curtain', night: weather.parts.night, day: weather.parts.day, dawn: weather.parts.dawn, now, near }); if (crier) callOut(near); }
+    if (air) { hop(dt); const o = { go: !calm && raids && (phase === 'menu' || phase === 'play') && !body.classList.contains('near'), menu: phase === 'menu', now }; air.update(dt, o); front.update(dt, o); const near = body.classList.contains('near'); posts.update(dt, { go: !calm && raids && phase !== 'curtain', night: weather.parts.night, day: weather.parts.day, dawn: weather.parts.dawn, now, near }); if (crier) callOut(near); if (phase === 'play' && !near && !busy && game.winner === null) ruins.count(game.lost, (calm || !raids) && 'told'); ruins.update(dt, { still: calm }); }
     const list = []; if (phase !== 'menu') for (const [s, m] of men) { const p = game.cells[s]; if (!p) continue; const r = m.userData.shows; if (r) { if (r < BOMB) list.push([m, p.side, r]); if (game.kit && phase === 'play' && p.side === me && (p.seen || p.still)) list.push([m, p.side, 'eye', 1]); } else if (p.still) list.push([m, p.side, 'still']); else if (p.moved) list.push([m, p.side, 'boot']); } badges.update(list, stage.at.az, portrait() ? .38 : .27, !body.classList.contains('near')); clearView(dt); shade.update([...men.values()]);
     if (!calm && (wait -= dt) < 0) { wait = 34; world.parade(); } if (!calm && phase === 'play' && (duck -= dt) < 0) { duck = 22 + Math.random() * 20; sound.play('quack'); }
   });
   stage.insets = () => { const box = id => $(id).getBoundingClientRect(), bar = box('bar'), setting = phase === 'setup', tag = box(setting ? 'tray' : 'tagTop'); if (setting && portrait()) return { t: 10, b: innerHeight - tag.top + 4, l: 2, r: 2 }; if (HAND.matches && !setting && phase !== 'menu') { const k = box('kit'), side = box('more').right + 6; return portrait() ? { t: 40, b: innerHeight - bar.top + 6, l: 2, r: 2 } : { t: 26, b: 6, l: side, r: Math.max(side, k.width ? innerWidth - k.left + 6 : 0) }; } if (!tag.width) return { t: 10, b: 90, l: 10, r: 10 }; if (portrait()) return { t: tag.bottom + 6, b: innerHeight - box('tagBot').top + 4, l: 2, r: 2 }; const l = tag.right + 8, k = box('kit'); return { t: 6, b: innerHeight - bar.top - 4, l, r: Math.max(k.width ? innerWidth - k.left + 6 : 10, Math.min(l * .5, innerWidth * .08)) }; };
-  stage.cinemaShift = () => phase === 'menu' ? (portrait() ? { x: 0, y: -innerHeight * .2 } : { x: innerWidth * .17, y: 0 }) : { x: 0, y: 0 }; stage.onResize = () => { if (phase === 'menu') menuView(); else if (phase !== 'over' && !body.classList.contains('near')) home(); };
-  ui(); wire($('board')); toMenu(); if (store.get('reopen')) { store.set('reopen', null); const s = store.get('game'); if (s?.game) try { begin(s.cfg, s); } catch { toMenu(); } } stage.shift = { ...stage.shiftGoal }; stage.at = { ...stage.goal, dist: stage.goal.dist + 6, el: 24 }; stage.start(); requestAnimationFrame(() => requestAnimationFrame(() => body.classList.add('ready')));
-  window.hiddenHand = { stage, world, sound, weather, posts, table, idle, air, front, men, begin, play, fire, arm, setup, skyNow, get aiming() { return aiming; }, spots, get game() { return game; }, set game(g) { game = g; }, get busy() { return busy; }, get phase() { return phase; }, get me() { return me; }, get cfg() { return cfg; }, get sel() { return sel; }, get legal() { return legal; }, sync, screen(s, y = 0) { const v = at(s); v.setY(y + hill(v.x, v.z)).project(stage.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
+  stage.cinemaShift = () => phase === 'menu' ? (portrait() ? { x: 0, y: -innerHeight * .2 } : { x: innerWidth * .17, y: 0 }) : { x: 0, y: 0 }; stage.onResize = () => { if (posts && tall !== (portrait() && phase !== 'menu')) seats(); if (phase === 'menu') menuView(); else if (phase !== 'over' && !body.classList.contains('near')) home(); };
+  ui(); wire($('board')); toMenu(); const go = store.get('go'); if (go) { store.set('go', null); if (WW2) begin(go); } else if (store.get('reopen')) { store.set('reopen', null); const s = store.get('game'); if (s?.game) try { begin(s.cfg, s); } catch { toMenu(); } } stage.shift = { ...stage.shiftGoal }; stage.at = { ...stage.goal, dist: stage.goal.dist + 6, el: 24 }; stage.start(); requestAnimationFrame(() => requestAnimationFrame(() => body.classList.add('ready')));
+  window.hiddenHand = { stage, world, sound, weather, posts, table, idle, air, front, ruins, men, begin, play, fire, arm, setup, skyNow, get aiming() { return aiming; }, spots, get game() { return game; }, set game(g) { game = g; }, get busy() { return busy; }, get phase() { return phase; }, get me() { return me; }, get cfg() { return cfg; }, get sel() { return sel; }, get legal() { return legal; }, sync, screen(s, y = 0) { const v = at(s); v.setY(y + hill(v.x, v.z)).project(stage.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
 }
 main();

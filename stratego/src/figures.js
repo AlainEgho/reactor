@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { Kit, rand, detail } from './kit.js';
 import { WW2 } from './era.js';
-import { US, GE, MAKE44, SIZE44, TITLE44, WHO44, SIDE44 } from './figures44.js';
+import { MAKE44, SIZE44, TITLE44 } from './figures44.js';
+import { TEAM44, WHO44, SIDE44 } from './armies.js';
 import { SPY, SCOUT, MINER, SERGEANT, LIEUTENANT, CAPTAIN, MAJOR, COLONEL, GENERAL, MARSHAL, BOMB, FLAG } from './engine.js';
 
 export const FR = {
@@ -409,7 +410,7 @@ const SIZE = WW2 ? SIZE44 : { 0: .8, [SPY]: .78, [SCOUT]: .8, [MINER]: .84, [SER
 export const TITLE = WW2 ? TITLE44 : ['Unknown', 'Spy', 'Skirmisher', 'Sapper', 'Sergeant', 'Lieutenant', 'Captain', 'Major', 'Colonel', 'General', 'Marshal', 'Powder mine', 'Flag'];
 export const WHO = WW2 ? WHO44 : { 1: { [SPY]: 'The Emperor’s spy', [SCOUT]: 'Voltigeur', [MINER]: 'Sapeur of the Guard', [SERGEANT]: 'Sergeant of the line', [LIEUTENANT]: 'Lieutenant of fusiliers', [CAPTAIN]: 'Captain of grenadiers', [MAJOR]: 'Chef de bataillon', [COLONEL]: 'Colonel of cuirassiers', [GENERAL]: 'Ney', [MARSHAL]: 'Napoleon', [BOMB]: 'Powder kegs', [FLAG]: 'The Eagle' }, [-1]: { [SPY]: 'The Duchess’s spy', [SCOUT]: 'Rifleman of the 95th', [MINER]: 'Pioneer', [SERGEANT]: 'Colour sergeant', [LIEUTENANT]: 'Ensign and lieutenant', [CAPTAIN]: 'Captain of the Foot Guards', [MAJOR]: 'Brigade major', [COLONEL]: 'Colonel of the Scots Greys', [GENERAL]: 'Picton', [MARSHAL]: 'Wellington', [BOMB]: 'Powder kegs', [FLAG]: 'The King’s Colour' } };
 // The two armies' colours, and who rides or drives rather than walks.
-export const TEAM = WW2 ? { 1: US, [-1]: GE } : { 1: FR, [-1]: UK };
+export const TEAM = WW2 ? TEAM44 : { 1: FR, [-1]: UK };
 export const VEHICLE = WW2 ? { [SCOUT]: 'bike', [MAJOR]: 'jeep', [COLONEL]: 'tank' } : {};
 export const SIDE = WW2 ? SIDE44 : { 1: 'The French', [-1]: 'The British' };
 

@@ -302,7 +302,7 @@ function wire(c) {
 }
 function dropBack() { const m = sel >= 0 && men.get(sel); if (m) m.position.copy(at(sel)); hover = -1; }
 function zoom(k) { stage.drift = false; stage.goal.dist = THREE.MathUtils.clamp(stage.goal.dist * k, (stage.fit || 16) * .45, (stage.fit || 16) * 1.5); }
-const portrait = () => innerWidth < innerHeight * 1.05;
+const portrait = () => innerWidth < innerHeight * 1.05, TOUCH = matchMedia('(hover:none) and (pointer:coarse),(max-aspect-ratio:21/20) and (max-width:700px),(max-height:520px) and (min-aspect-ratio:21/20)');
 // The playing view: high and close, looking down the board from your own side.
 function home(o) { stage.look(view > 0 ? 0 : Math.PI, 66, o); }
 
@@ -390,6 +390,7 @@ async function main() {
   marks = new Markers(stage.scene); shade = new ContactShadows(stage.scene); trail = new Trail(stage.scene); ai.init();
   const asked = /viking|ragnar|odin|loki|norse/i.test(location.hash) ? 'norse' : /ember|orc|fantasy|kingdom|warband/i.test(location.hash) ? 'orcs' : /waterloo|napoleon/i.test(location.hash) ? 'war' : /christmas|santa/i.test(location.hash) ? 'xmas' : store.get('theme'); useBases(store.get('bases') !== false); useTheme(THEMES[asked] ? asked : 'xmas');
   let idle = 14; stage.onFrame.push(dt => {
+    { const f = world.fog, thick = f.thick ??= f.density; f.density = thick * (TOUCH.matches ? 1 - THREE.MathUtils.smoothstep(stage.at.el, 22, 42) : 1); } // on a phone, seen from above, fog would lie over the whole board
     world.update(dt); world.px(innerHeight * stage.ratio / (2 * Math.tan(17 * Math.PI / 180))); if (!calm) cover.fall(dt);
     const now = world.t, resting = phase !== 'over' && !busy && !calm;
     if (resting) for (const [s, m] of men) {

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Kit, detail } from './kit.js';
 import { TEAM, flag } from './figures.js';
-import { crew, wheel, star, cross } from './figures44.js';
+import { crew, wheel, mark } from './figures44.js';
 import { blast, flash } from './boom.js';
 
 const PI = Math.PI, TAU = PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z), any = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp, soft = t => t * t * (3 - 2 * t), step = (t, a, b) => soft(clamp((t - a) / (b - a), 0, 1)), turn = d => Math.atan2(Math.sin(d), Math.cos(d));
@@ -26,7 +26,7 @@ function ordnance(c, big) {
     wheel(k, s * w, r, 0, r, big ? .11 : .09, { hub: body }); k.tube('glaze', body, [[s * .1, r + .03, -.05], [s * .2, r * .7, -.5], [s * .36, .06, -1.05]], big ? .05 : .04, { sides: 8 }); k.box('metal', '#6b6f78', [s * .37, .08, -1.08], [.2, .17, .035], .01, { r: [.2, 0, 0] }); k.tube('metal', STEEL, [[s * .27, .16, -.72], [s * .33, .3, -.86]], .014, { sides: 5 });
     k.box('glaze', dark, [s * .1, Y - .02, .0], [.045, .24, .3], .02); k.cyl('metal', '#8d949d', [s * .14, Y - .02, .02], .055, .055, .03, { r: [0, 0, PI / 2], seg: 16 });
     if (big) k.box('glaze', body, [s * .235, .55, .17], [.21, .42, .025], .01, { r: [-.22, s * -.12, 0] }); else { k.box('glaze', body, [s * .25, .4, .2], [.36, .42, .025], .01, { r: [-.3, s * -.24, 0] }); k.box('glaze', dark, [s * .24, .43, .175], [.3, .03, .02], .006, { r: [-.3, s * -.24, 0] }); }
-    const p = big ? [s * .235, .57, .187] : [s * .27, .41, .222], o = { r: big ? [-.22, s * -.12, 0] : [-.3, s * -.24, 0] }; c.us ? star(k, '#f6f3e8', p, .075, o) : cross(k, p, .062, o);
+    const p = big ? [s * .235, .57, .187] : [s * .27, .41, .222], o = { r: big ? [-.22, s * -.12, 0] : [-.3, s * -.24, 0] }; mark(k, c, p, .075, o);
   }
   k.cyl('metal', '#6b6f78', [0, r, 0], .04, .04, w * 2, { r: [0, 0, PI / 2] }); k.box('glaze', body, [0, r + .06, -.02], [.26, .14, .26], .03); k.ring('metal', '#aab0ba', [-.2, Y - .02, -.12], .07, .01, { r: [0, PI / 2, 0], seg: 18 });
   k.limb('gun', [0, Y, 0]); // slides back when it fires
@@ -37,7 +37,7 @@ function ordnance(c, big) {
 const round = (k, x, y, z, big, spent) => { const r = big ? .055 : .04, h = big ? .2 : .26; k.cyl('metal', BRASS, [x, y + h / 2, z], r * .94, r, h, { seg: 12 }); if (!spent) k.turn('glaze', '#6a5a3a', [[r * .92, 0], [r * .86, .08], [r * .45, .17], [0, .21]], { p: [x, y + h, z], seg: 12 }); };
 function nest(c, big) { // sandbags in front, ammunition at hand, a pennant to show whose it is
   const k = new Kit(); k.coarse = .3; for (let l = 0; l < 2; l++) for (let i = 0; i < 8 - l; i++) { const a = (i - (7 - l) / 2) * .29; k.add('cloth', new THREE.SphereGeometry(.17, 9, 6), ['#b8a071', '#a68d5f', '#c4ad80'][(i + l) % 3], { p: [Math.sin(a) * 1.24, .07 + l * .15, Math.cos(a) * 1.24], r: [0, a, 0], s: [1.2, .56, .72] }); }
-  for (let i = 0; i < 5; i++) round(k, -.86 + (i % 2) * .13, 0, -.5 - i * .1, big); k.box('cloth', c.us ? '#8a8d4a' : '#7b8790', [-.98, .1, -.1], [.3, .2, .46], .015, { r: [0, .2, 0] }); for (let i = 0; i < 3; i++) k.cyl('metal', BRASS, [-1.06 + i * .09, .235, -.1], .035, .035, .34, { r: [PI / 2, 0, .2], seg: 8 });
+  for (let i = 0; i < 5; i++) round(k, -.86 + (i % 2) * .13, 0, -.5 - i * .1, big); k.box('cloth', c.hat ? c.tank2 : c.us ? '#8a8d4a' : '#7b8790', [-.98, .1, -.1], [.3, .2, .46], .015, { r: [0, .2, 0] }); for (let i = 0; i < 3; i++) k.cyl('metal', BRASS, [-1.06 + i * .09, .235, -.1], .035, .035, .34, { r: [PI / 2, 0, .2], seg: 8 });
   for (let i = 0; i < 6; i++) k.cyl('metal', '#c8963c', [.62 + (i * 7 % 5) * .1, .045, -.55 - (i * 3 % 5) * .13], .045, .045, .2, { r: [PI / 2, 0, i * 1.3], seg: 9 }); k.cyl('cloth', '#5b3d26', [1.12, .55, .42], .016, .022, 1.1, { seg: 6 }); flag(k, [1.135, .86, .42], .34, .2, () => c.facing, 10, 6); return repaint(k, ['metal', 'glaze'], 'cloth').mesh(false);
 }
 
@@ -50,9 +50,16 @@ export class Front {
       const root = new THREE.Group(), g = new THREE.Group(), base = side > 0 ? PI : 0, body = new THREE.Mesh(q.b.geometry, q.b.materials), tube = new THREE.Mesh(q.p.geometry, q.p.materials), pit = new THREE.Mesh(q.nest.geometry, q.nest.material), load = q.men[0](), pull = q.men[1](), shot = new THREE.Mesh(q.shot.geometry, q.shot.materials); tube.position.set(...q.home); for (const m of [body, tube]) m.castShadow = m.receiveShadow = true; pit.receiveShadow = true;
       pit.rotation.y = g.rotation.y = base; load.scale.setScalar(.88); pull.scale.setScalar(.88); shot.rotation.x = PI / 2 - .2; g.add(body, tube, load, pull, shot); root.position.set(x, 0, z); root.add(pit, g); world.scene.add(root); const gun = { root, g, tube, load, pull, shot, q, side, big: !!big, base, yaw: base, t: -1, kick: 0, o: this.guns.length * 1.7 }; this.guns.push(gun); this.pose(gun, 0);
     }
-    detail(1); this.seat(); air.keep = this.guns.map(g => V(g.root.position.x, 0, g.root.position.z));
+    for (const g of this.guns) g.wide = [g.root.position.x, g.root.position.z]; detail(1); this.seat();
   }
-  seat() { for (const g of this.guns) g.root.position.y = this.height(g.root.position.x, g.root.position.z) - .02; }
+  // tall: on an upright screen nothing shows beside the board, so they stand in a row behind their own army.
+  seat(tall) { for (const g of this.guns) { const i = this.guns.filter(q => q.side === g.side).indexOf(g), [x, z] = tall ? [[0, 2.3, -2.3][i] * g.side, 8.35 * g.side] : g.wide; g.root.position.set(x, this.height(x, z) - .02, z); } }
+  repair() { for (const g of this.guns) { g.dead = false; g.root.visible = true; } }
+  fell(g) { g.root.visible = false; g.goal = null; g.t = -1; }
+  // A shell from far behind the enemy's lines. It comes down at p after some seconds.
+  incoming(p, side, wait, big, then) {
+    const q = this.guns.find(g => g.side !== side && g.big).q, m = new THREE.Mesh(q.shot.geometry, q.shot.materials), b = V(p.x, this.height(p.x, p.z), p.z); m.scale.setScalar(1.5); m.visible = false; this.world.scene.add(m); this.shells.push({ m, a: V(p.x * .5 + any(-2, 2), 9, p.z - side * 26), b, t: -wait, T: 1.35, peak: 5, size: big ? .9 : .7, big: true, puff: 0, then });
+  }
   // Somebody has just been beaten: the guns of the winners have something to say.
   salute(side) { this.answer = side; this.wait = Math.min(this.wait, .5); }
   seen(p) { const v = p.clone().setY(p.y + .4).project(this.stage.camera); return v.z < 1 && Math.abs(v.x) < .97 && Math.abs(v.y) < .95; }
@@ -61,7 +68,7 @@ export class Front {
     const p = gun.root.position, s = gun.side, list = this.air.spots(4, 10.5, { ok: q => q.z * s < 1.5 && q.distanceTo(p) > 5.5 && Math.abs(turn(Math.atan2(q.x - p.x, q.z - p.z) - gun.base)) < 1.15 }); if (!list.length) return false; gun.goal = list[0]; gun.from = gun.yaw; gun.to = gun.base + turn(Math.atan2(gun.goal.x - p.x, gun.goal.z - p.z) - gun.base); gun.t = -delay; gun.fired = gun.rammed = false; this.count++; return true;
   }
   next() {
-    const side = this.answer || -this.last, free = this.guns.filter(g => g.t < 0 && !g.goal), mine = free.filter(g => g.side === side), pick = l => l[Math.floor(Math.random() * l.length)], see = l => { const v = l.filter(g => this.seen(g.root.position)); return v.length ? v : l; }, g = pick(see(mine)); if (!g) return; this.last = side;
+    const side = this.answer || -this.last, free = this.guns.filter(g => g.t < 0 && !g.goal && !g.dead), mine = free.filter(g => g.side === side), pick = l => l[Math.floor(Math.random() * l.length)], see = l => { const v = l.filter(g => this.seen(g.root.position)); return v.length ? v : l; }, g = pick(see(mine)); if (!g) return; this.last = side;
     if (this.order(g) && (this.answer || Math.random() < .3)) { const h = pick(see(free.filter(q => q !== g && (this.answer ? q.side === side : true)))); if (h) this.order(h, any(.35, .8)); } this.answer = 0;
   }
   // The crew at time t of their drill: 0 at rest, 1 the shell goes in, 2.05 fire.
@@ -80,13 +87,13 @@ export class Front {
   update(dt, { go, menu, now }) {
     if (go && (this.wait -= dt) < 0) { this.wait = menu ? any(5, 9) : any(5.5, 10); this.next(); }
     for (const g of this.guns) {
-      if (g.goal) { g.t += dt; const t = g.t; if (t > 0) { g.yaw = g.from + (g.to - g.from) * step(t, .1, 1.5); if (t > 1.05 && !g.rammed) { g.rammed = true; this.sound.play('ram'); } if (t > 2.05 && !g.fired) { g.fired = true; g.g.rotation.y = g.yaw; this.fire(g); } if (t > 3.6) { g.goal = null; g.t = -1; } } } else g.yaw += turn(g.base - g.yaw) * (1 - Math.exp(-dt * .8));
+      if (g.dead) continue; if (g.goal) { g.t += dt; const t = g.t; if (t > 0) { g.yaw = g.from + (g.to - g.from) * step(t, .1, 1.5); if (t > 1.05 && !g.rammed) { g.rammed = true; this.sound.play('ram'); } if (t > 2.05 && !g.fired) { g.fired = true; g.g.rotation.y = g.yaw; this.fire(g); } if (t > 3.6) { g.goal = null; g.t = -1; } } } else g.yaw += turn(g.base - g.yaw) * (1 - Math.exp(-dt * .8));
       g.kick *= Math.exp(-dt * 3.4); const k = g.kick, r = k * (g.big ? .3 : .24), h = g.q.home, d = g.q.d; g.tube.position.set(h[0], h[1] - d.y * r, h[2] - d.z * r); g.g.rotation.set(-.07 * k * k, g.yaw, 0, 'YXZ'); g.g.position.y = .05 * k * k * Math.abs(Math.sin(k * 9)); this.pose(g, Math.max(0, g.goal ? g.t : 0), now);
     }
     for (const s of this.shells) {
-      s.t += dt; const at = t => s.a.clone().lerp(s.b, t).setY(s.a.y + (s.b.y - s.a.y) * t + s.peak * 4 * t * (1 - t)), u = Math.min(1, s.t / s.T), p = at(u); s.m.position.copy(p); s.m.lookAt(at(u + .02)); s.m.rotateX(PI / 2);
+      s.t += dt; if (s.t < 0) continue; if (!s.m.visible) { s.m.visible = true; this.sound.play('shell', s.T); } const at = t => s.a.clone().lerp(s.b, t).setY(s.a.y + (s.b.y - s.a.y) * t + s.peak * 4 * t * (1 - t)), u = Math.min(1, s.t / s.T), p = at(u); s.m.position.copy(p); s.m.lookAt(at(u + .02)); s.m.rotateX(PI / 2);
       s.puff -= dt; if (s.puff < 0) { s.puff = s.big ? .035 : .02; this.world.puff(p, { size: .16, alpha: .5, rise: .12, life: .8, color: '#d8cfc2', wide: .02 }); if (!s.big || u < .3) this.world.burst(p, ['#fff2c0', '#ffb347'], 2, .12, 1); }
-      if (u >= 1) { s.gone = true; this.world.scene.remove(s.m); this.sound.play('burst', s.size); blast(this.c, s.b, s.size, { quiet: true, shake: .45 }); this.air.scar(s.b, s.size); this.hit?.(s.b, s.size * .7); }
+      if (u >= 1) { s.gone = true; this.world.scene.remove(s.m); this.sound.play('burst', s.size); blast(this.c, s.b, s.size, { quiet: true, shake: .45 }); this.air.scar(s.b, s.size); this.hit?.(s.b, s.size * .7); s.then?.(); }
     } this.shells = this.shells.filter(s => !s.gone);
     for (const e of this.cases) { e.t += dt; if (e.hits < 3) { e.v.y -= 7 * dt; e.m.position.addScaledVector(e.v, dt); e.m.rotation.x += dt * 9 * (1 - e.hits * .3); e.m.rotation.z += dt * 5 * (1 - e.hits * .3); const y = this.height(e.m.position.x, e.m.position.z) + .05; if (e.m.position.y < y) { e.m.position.y = y; if (!e.hits++) this.sound.play('brass'); e.v.multiplyScalar(.42).setY(Math.abs(e.v.y) * .8); if (e.hits > 2) e.m.rotation.set(PI / 2, 0, e.m.rotation.z); } } if (e.t > 7) { const k = 1 - (e.t - 7) * 2; e.m.scale.setScalar(Math.max(.001, k)); if (k <= 0) { e.gone = true; this.world.scene.remove(e.m); } } } this.cases = this.cases.filter(e => !e.gone);
   }

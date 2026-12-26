@@ -1,6 +1,7 @@
 // All sound is made in the browser, so there is nothing to download. The tunes are traditional and out of copyright.
 import { WW2 } from './era.js';
-import { Songs } from './songs.js';
+import { Songs, SONGS, score } from './songs.js';
+import { ARMY } from './armies.js';
 let ac, out, musicOut, timer = 0;
 const boot = () => {
   if (ac) return ac.state === 'suspended' ? ac.resume() : 0;
@@ -101,9 +102,9 @@ if (WW2) {
 }
 // The hand-cranked siren of an outpost: twice up, and slowly down.
 PLAY.alarm = t => { const l = ac.createBiquadFilter(), g = ac.createGain(), T = 4.4; l.type = 'lowpass'; l.frequency.value = 1700; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.15, t + .5); g.gain.setValueAtTime(.15, t + 2.9); g.gain.linearRampToValueAtTime(0, t + T); l.connect(g); g.connect(out); for (const [k, type] of [[1, 'sawtooth'], [1.006, 'square'], [1.5, 'triangle']]) { const o = ac.createOscillator(), v = ac.createGain(); v.gain.value = type === 'square' ? .3 : .5; o.type = type; o.frequency.setValueAtTime(190 * k, t); for (const [d, f] of [[.9, 610], [1.7, 430], [2.5, 610], [T, 170]]) o.frequency.linearRampToValueAtTime(f * k, t + d); o.connect(v); v.connect(l); o.start(t); o.stop(t + T + .05); } };
-// "Alarm!", twice, by a voice the device has itself; without one, two short shouts.
+// The alarm, twice, by a voice the device has itself and in the language of whoever stands on the tower; without one, two short shouts.
 function cry(side) {
-  try { const all = speechSynthesis.getVoices().filter(v => v.localService), v = all.find(v => v.lang.startsWith(side > 0 ? 'en-US' : 'de')) || all.find(v => v.lang.startsWith('en')) || all.find(v => v.lang.startsWith('de')); if (v) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance('Alarm! Alarm!'); u.voice = v; u.lang = v.lang; u.rate = 1.15; u.pitch = 1.15; u.volume = 1; speechSynthesis.speak(u); return 'voice'; } } catch { /* no voices here */ }
+  try { const all = speechSynthesis.getVoices().filter(v => v.localService), a = ARMY[WW2 ? side : 1], own = all.find(v => v.lang.replace('_', '-').startsWith(a.lang)), v = own || all.find(v => v.lang.startsWith('en')) || all.find(v => v.lang.startsWith('de')); if (v) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(own ? a.cry : 'Alarm! Alarm!'); u.voice = v; u.lang = v.lang; u.rate = 1.15; u.pitch = 1.15; u.volume = 1; speechSynthesis.speak(u); return 'voice'; } } catch { /* no voices here */ }
   for (const d of [.05, .62]) for (const [at, len, f0, f1, A, B] of [[0, .16, 190, 215, 760, 1200], [.17, .34, 260, 200, 700, 1050]]) { const t = ac.currentTime + d + at, g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.5, t + .03); g.gain.setValueAtTime(.45, t + len * .6); g.gain.linearRampToValueAtTime(0, t + len); g.connect(out); for (const [F, q, a] of [[A, 5, 1], [B, 7, .7], [2500, 9, .2]]) { const b = ac.createBiquadFilter(), v = ac.createGain(), o = ac.createOscillator(); b.type = 'bandpass'; b.frequency.value = F; b.Q.value = q; v.gain.value = a; o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + len); o.connect(b); b.connect(v); v.connect(g); o.start(t); o.stop(t + len); } }
   return 'shout';
 }
@@ -115,10 +116,19 @@ Object.assign(PLAY, {
   drift: t => noiseHit(t, .9, .1, 'bandpass', 500, 900, .8, out, .4),
 });
 PLAY.thunder = t => { const far = .5 + Math.random() * .5; if (far > .8) noiseHit(t, .12, .3, 'highpass', 1500, 500); for (let i = 0; i < 4; i++) noiseHit(t + i * (.25 + Math.random() * .3), 1.6 - i * .2, .5 * far * (1 - i * .17), 'lowpass', 260 - i * 30, 45, .7, out, .06); drop(t, 62, 26, 1.8, .5 * far); };
-let shower = null; const songs = WW2 ? new Songs({ snare, bass: (t, vol, to) => { drop(t, 92, 46, .24, vol, to); noiseHit(t, .05, vol * .25, 'lowpass', 500, 120, .7, to); } }) : null;
+let shower = null; const DRUMS = { snare, bass: (t, vol, to) => { drop(t, 92, 46, .24, vol, to); noiseHit(t, .05, vol * .25, 'lowpass', 500, 120, .7, to); } }, songs = WW2 ? new Songs(DRUMS) : null;
+// The first bars of a guest's own tune, for the start and the end of a battle.
+function strain(key, t, from, sec, vol = 2.1) { const song = SONGS.find(s => s.army === key), to = ac.createGain(), q = score(song, ac, to, DRUMS); to.gain.setValueAtTime(vol * .32, t); to.gain.setValueAtTime(vol * .32, t + sec - .5); to.gain.linearRampToValueAtTime(0, t + sec + .4); to.connect(out); for (const [at, f] of q.list) if (at >= from && at < from + sec) f(t + at - from); setTimeout(() => to.disconnect(), (sec + 2) * 1000); return to; }
+if (WW2) {
+  const begin = PLAY.begin, plain = side => ['us', 'ge'].includes(ARMY[side].key);
+  PLAY.begin = (t, side) => { if (plain(side)) return begin(t, side); strain(ARMY[side].key, t, 0, 3.4); cheer(t + 1.4, .2); };
+  PLAY.win = (t, side) => { if (!plain(side)) { cannonShot(t, .6); strain(ARMY[side].key, t + .5, 0, 9); cheer(t + .9, .28); return; } cannonShot(t, .6); march(ARMY[side].key === 'ge' ? 'joy' : 'yankee', t + .5, ARMY[side].key === 'ge' ? 15 : 28, .8); cheer(t + .9, .28); };
+}
 export const sound = {
   on: true, music: false, songs, wake() { try { boot(); } catch { /* no audio on this device */ } if (songs && ac && this.music && !songs.on) songs.start(ac, musicOut); },
   play(kind, side = 1) { if (songs && (kind === 'win' || kind === 'lose' || kind === 'sad')) songs.hush(); if (this.on && ac) PLAY[kind]?.(ac.currentTime + .01, side); },
+  // Whoever is chosen in the start menu plays a few bars; the next one takes over from him.
+  preview(key) { if (this.tune) { const { to } = this.tune; to.gain.cancelScheduledValues(ac.currentTime); to.gain.setTargetAtTime(0, ac.currentTime, .06); setTimeout(() => to.disconnect(), 500); this.tune = null; } if (!key || !this.on || !ac) return; songs?.hush(); this.tune = { to: strain(key, ac.currentTime + .08, 0, 5.2) }; },
   alarm(side) { if (this.on && ac) return cry(side); },
   rain(k) { // one long loop of noise: the hiss of the drops and the patter on the ground
     if (!this.on) k = 0; if (!ac || (!shower && !k)) return; if (!shower) { const n = ac.sampleRate * 3, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < .004 ? 1 : .32); const s = ac.createBufferSource(), hi = ac.createBiquadFilter(), lo = ac.createBiquadFilter(), v = ac.createGain(); s.buffer = b; s.loop = true; hi.type = 'highpass'; hi.frequency.value = 700; lo.type = 'lowpass'; lo.frequency.value = 5200; v.gain.value = 0; s.connect(hi); hi.connect(lo); lo.connect(v); v.connect(out); s.start(); shower = { v, k: 0 }; }

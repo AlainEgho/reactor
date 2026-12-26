@@ -39,3 +39,13 @@ test('the computer is told only what its side can know', () => { const g = new G
 test('it shoots at a known tank, and hides its own from the missile', () => {
   const g = put([0, 1, E.FLAG], [30, 1, 5], [33, 1, 4], [66, -1, 8, { seen: true, moved: true }], [99, -1, E.FLAG], [90, -1, 5]); let hit = 0, hid = 0; for (let i = 1; i < 40; i++) { const m = think(g.view(1), 'hard', { rnd: random(i * 97), ms: 5 }); if (m.use === 'missile' && m.at === 66) hit++; } g.kit[1].missile = 0; g.turn = -1; g.kit[1].missile = 1; for (let i = 1; i < 40; i++) { const m = think(g.view(-1), 'hard', { rnd: random(i * 91), ms: 5 }); if (m.use === 'smoke' && m.at === 66) hid++; } assert.ok(hit > 25, 'shots ' + hit); assert.ok(hid > 25, 'hidden ' + hid);
 });
+test('whom a tower caught is known for one turn, and then a stranger again', () => {
+  const g = put([0, 1, 7], [99, -1, 5], [55, 1, 6]); g.play(0, 1, { lit: true }); assert.equal(g.view(-1).cells[1].rank, 7); assert.ok(g.arm().targets('missile').includes(1)); // their one turn to use it
+  g.play(99, 98); assert.equal(g.view(-1).cells[1].rank, 0); assert.ok(g.view(-1).cells[1].moved); const h = Game.load(g.save()); assert.equal(h.view(-1).cells[1].rank, 0);
+  g.play(1, 0, { lit: true }); assert.equal(g.view(-1).cells[0].rank, 7); assert.equal(Game.load(g.save()).play(98, 99).side, -1);
+});
+test('whoever ran, fought or was known before stays known, tower or not', () => {
+  const g = put([0, 1, 2], [99, -1, 5], [90, -1, 3]); g.play(0, 5, { lit: true }); g.play(99, 98); assert.equal(g.view(-1).cells[5].rank, 2);
+  const f = put([20, 1, 8], [31, -1, 5], [99, -1, 4]); f.play(20, 21, { lit: true }); f.play(31, 21); assert.equal(f.view(-1).cells[21].rank, 8); f.play(21, 20); f.play(99, 98); assert.equal(f.view(-1).cells[20].rank, 8);
+  const s = put([20, 1, 8, { seen: true }], [99, -1, 4]); s.play(20, 21, { lit: true }); s.play(99, 98); assert.equal(s.view(-1).cells[21].rank, 8);
+});

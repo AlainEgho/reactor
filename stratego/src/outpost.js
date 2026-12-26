@@ -16,10 +16,10 @@ function tower(c) { // four legs, a deck with a parapet of sandbags, a ladder, a
   for (let i = 0; i < 6; i++) k.box('cloth', i % 2 ? wood : '#97744d', [-.4 + i * .16, DECK, 0], [.15, .05, .98], .01);
   for (let i = 0; i < 20; i++) { const u = i / 20 * 4, s = Math.floor(u), v = (u - s) * .92 - .46, [x, z] = [[v, .46], [.46, -v], [-v, -.46], [-.46, v]][s]; if (s === 2 && Math.abs(v) < .2) continue; for (let l = 0; l < 2; l++) k.add('cloth', new THREE.SphereGeometry(.12, 7, 5), ['#b8a071', '#a68d5f', '#c4ad80'][(i + l) % 3], { p: [x, DECK + .08 + l * .11, z], r: [0, s % 2 ? PI / 2 : 0, 0], s: [1.15, .55, .7] }); }
   for (const s of [-1, 1]) k.tube('cloth', wood, [[s * .11, -.1, -.95], [s * .11, DECK + .1, -.5]], .02, { sides: 5 }); for (let i = 0; i < 4; i++) k.box('cloth', '#a5825a', [0, .1 + i * .2, -.86 + i * .1], [.22, .025, .03], .005);
-  k.cyl('cloth', '#3c4046', [-.42, DECK + .5, -.38], .02, .02, .75, { seg: 6 }); for (const s of [-1, 1]) k.cyl('cloth', c.us ? '#6f7a42' : '#66717c', [-.42 + s * .1, DECK + .86, -.38], .035, .1, .16, { r: [0, 0, s * PI / 2], seg: 12 });
+  k.cyl('cloth', '#3c4046', [-.42, DECK + .5, -.38], .02, .02, .75, { seg: 6 }); for (const s of [-1, 1]) k.cyl('cloth', c.hat ? c.tank : c.us ? '#6f7a42' : '#66717c', [-.42 + s * .1, DECK + .86, -.38], .035, .1, .16, { r: [0, 0, s * PI / 2], seg: 12 });
   k.cyl('cloth', '#5b3d26', [.42, DECK + .5, -.38], .016, .02, 1.0, { seg: 6 }); flag(k, [.435, DECK + .82, -.38], .36, .22, () => c.facing, 10, 6); for (const f of ['metal', 'glaze']) { k.parts.cloth.push(...k.parts[f]); k.parts[f] = []; } return k.mesh();
 }
-function lamp(c) { const k = new Kit(); k.cyl('cloth', c.us ? '#5d6838' : '#59636d', [0, 0, .02], .15, .15, .22, { r: [PI / 2, 0, 0], seg: 18 }); k.ring('cloth', '#2e3136', [0, 0, .13], .148, .016, { seg: 20 }); k.cyl('cloth', '#33373c', [0, -.18, 0], .025, .04, .24, { seg: 8 }); k.cyl('glow', '#ffe9b0', [0, 0, .135], .125, .125, .01, { r: [PI / 2, 0, 0], seg: 20, g: 1 }); for (const f of ['metal', 'glaze']) { k.parts.cloth.push(...k.parts[f]); k.parts[f] = []; } return k.mesh(false); }
+function lamp(c) { const k = new Kit(); k.cyl('cloth', c.hat ? c.tank2 : c.us ? '#5d6838' : '#59636d', [0, 0, .02], .15, .15, .22, { r: [PI / 2, 0, 0], seg: 18 }); k.ring('cloth', '#2e3136', [0, 0, .13], .148, .016, { seg: 20 }); k.cyl('cloth', '#33373c', [0, -.18, 0], .025, .04, .24, { seg: 8 }); k.cyl('glow', '#ffe9b0', [0, 0, .135], .125, .125, .01, { r: [PI / 2, 0, 0], seg: 20, g: 1 }); for (const f of ['metal', 'glaze']) { k.parts.cloth.push(...k.parts[f]); k.parts[f] = []; } return k.mesh(false); }
 function shaft() { // the beam in the air: thin where you look through its edge, gone just above the ground
   const g = new THREE.CylinderGeometry(1, .12, 1, 28, 1, true).translate(0, .5, 0).rotateX(PI / 2), m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, c: { value: WHITE.clone() } },
     vertexShader: '#include <hills>\nvarying float v, f; void main(){ v = position.z; vec4 p = viewMatrix * lift(modelMatrix * vec4(position, 1.)); vec3 n = normalize(normalMatrix * normal); f = abs(dot(n, normalize(-p.xyz))); gl_Position = projectionMatrix * p; }', fragmentShader: 'varying float v, f; uniform float k; uniform vec3 c; void main(){ gl_FragColor = vec4(c * k * pow(clamp(f, .001, 1.), 1.8) * (1. - v * .72) * smoothstep(1., .82, v), 1.); }' })); m.renderOrder = 5; m.frustumCulled = false; return m;
@@ -45,10 +45,13 @@ export class Outposts {
     detail(1); this.seat(); this.update(0, {});
   }
   // Close to the squares on the open ground; a step back when there is a table in the way.
-  seat(table) { for (const w of this.towers) { w.g.position.x = Math.sign(w.g.position.x) * (table ? 7 : 6.35); w.g.position.y = this.height(w.g.position.x, w.g.position.z); } }
+  // On an upright screen they stand behind their own army, where they can be seen.
+  seat(table, tall) { for (const w of this.towers) { w.g.position.x = Math.sign(w.g.position.x) * (tall ? 4.45 : table ? 7 : 6.35); w.g.position.z = w.side * (tall ? 8.1 : 4.65); w.g.position.y = this.height(w.g.position.x, w.g.position.z); } }
+  repair() { for (const w of this.towers) { w.dead = false; w.g.visible = true; } }
+  fell(w) { w.g.visible = false; }
   // A man of this side goes from a to b. Is one of the enemy's lights on him, at either end?
   spot(side, a, b, man) {
-    const q = this.teams[-side]; if (!this.lit || q.k < .6 || q.alarm > 0 || q.dark) return false; const on = p => Math.hypot(p.x - q.p.x, p.z - q.p.z) < SIZE + .32; if (!on(a) && !on(b)) return false;
+    const q = this.teams[-side]; if (!this.lit || q.up.dead || q.k < .6 || q.alarm > 0 || q.dark) return false; const on = p => Math.hypot(p.x - q.p.x, p.z - q.p.z) < SIZE + .32; if (!on(a) && !on(b)) return false;
     q.alarm = SHOUT; q.mark = man; q.from = q.p.clone(); this.sound.play('alarm', q.side); this.shout?.(q.up, q.side); return true;
   }
   aim(q) { // somebody else to look at
@@ -58,8 +61,8 @@ export class Outposts {
     this.dot = 2 * this.stage.at.dist * .3057 / innerHeight; const L = this.laser = soft(clamp((day + dawn - .35) / .3, 0, 1)); this.lit = !!go; const soften = this.stage.hand; for (const q of Object.values(this.teams)) {
       q.alarm = Math.max(0, q.alarm - dt); const loud = q.alarm > 0, w = q.up;
       if (loud && q.mark?.parent) { q.b.copy(q.mark.position).setY(0); q.p.lerp(q.b, 1 - Math.exp(-dt * 7)); q.a.copy(q.p); q.t = 1; q.stay = 1; } else { q.mark = null; if (q.t < 1) { q.t = Math.min(1, q.t + dt / q.T); q.p.lerpVectors(q.a, q.b, soft(q.t)); } else if (go && (q.stay -= dt) < 0) this.aim(q); }
-      if (!loud && (q.shift -= dt) < 0) q.dark = true; if (q.dark && q.k < .02) { q.dark = false; q.shift = any(16, 26); q.up = q.own.find(o => o !== q.up); q.p.set(any(-3, 3), 0, -q.side * any(1.5, 4)); q.t = 1; q.stay = 0; } // the other tower takes over
-      const want = go && !q.dark ? 1 : 0; q.k += clamp(want - q.k, -dt * 1.6, dt * 1.6); const beat = loud ? .5 + .5 * Math.cos((SHOUT - q.alarm) * 7.2) : 0; q.tint.copy(WHITE).lerp(RED, loud ? .35 + .5 * beat : 0);
+      if (!loud && (q.shift -= dt) < 0) q.dark = true; if (q.dark && q.k < .02) { q.dark = false; q.shift = any(16, 26); q.up = q.own.find(o => o !== q.up && !o.dead) || q.up; q.p.set(any(-3, 3), 0, -q.side * any(1.5, 4)); q.t = 1; q.stay = 0; } // the other tower takes over
+      const want = go && !q.dark && !w.dead ? 1 : 0; if (w.dead) q.k = 0; q.k += clamp(want - q.k, -dt * 1.6, dt * 1.6); const beat = loud ? .5 + .5 * Math.cos((SHOUT - q.alarm) * 7.2) : 0; q.tint.copy(WHITE).lerp(RED, loud ? .35 + .5 * beat : 0);
       const head = w.g.position.clone().add(LAMP), to = q.p, d = to.clone().sub(head), len = d.length(); d.normalize(); w.want = Math.atan2(d.x, d.z); w.tilt = Math.asin(-d.y); head.addScaledVector(d, .13);
       const show = q.k * (loud ? 1.25 : 1); q.spot.visible = true; q.spot.intensity = show * (5 + 1.4 * day + 2.6 * night) * (1 - L * .72) * (soften ? .6 : 1); q.spot.color.copy(q.tint); q.spot.position.copy(head); q.spot.target.position.copy(to); q.spot.target.updateMatrixWorld(); q.spot.angle = Math.atan(SIZE / len);
       q.beam.visible = show > .01; q.beam.position.copy(head); q.beam.lookAt(to); q.beam.scale.set(SIZE, SIZE, len); q.beam.material.uniforms.k.value = show * (near ? .05 : .12 + .10 * night) * (1 - L * .2) * (soften ? .4 : 1); q.beam.material.uniforms.c.value.copy(q.tint);

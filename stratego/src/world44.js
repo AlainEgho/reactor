@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Kit, rand } from './kit.js';
 import { TEAM } from './figures.js';
-import { bike, jeep, tank, helmet, wheel, bag, slab, star, cross } from './figures44.js';
+import { bike, jeep, tank, helmet, wheel, bag, slab, mark } from './figures44.js';
 
 const PI = Math.PI, TAU = PI * 2, UP = new THREE.Vector3(0, 1, 0);
 
@@ -12,7 +12,7 @@ export function barrage() { // a balloon on a cable, to keep low aeroplanes away
 }
 export function fieldGun(c) { // long in the barrel, pointed at the sky; nose to +z
   const k = new Kit(), body = c.tank, dark = c.tank2; for (const s of [-1, 1]) { wheel(k, s * .26, .16, 0, .16, .07, { hub: body }); k.tube('glaze', dark, [[s * .08, .2, -.05], [s * .2, .1, -.4], [s * .3, .04, -.72]], .035, { sides: 6 }); k.box('metal', '#6b6f78', [s * .3, .06, -.74], [.12, .1, .03], .01); } k.cyl('metal', '#6b6f78', [0, .16, 0], .03, .03, .5, { r: [0, 0, PI / 2] }); k.box('glaze', body, [0, .26, .02], [.24, .16, .24], .03);
-  for (const s of [-1, 1]) k.box('glaze', body, [s * .2, .42, .16], [.26, .36, .025], .01, { r: [-.18, s * -.16, 0] }); (c.us ? star : cross)(k, ...(c.us ? ['#f6f3e8', [.2, .44, .182], .07] : [[.2, .44, .182], .055]), { r: [-.18, -.16, 0] });
+  for (const s of [-1, 1]) k.box('glaze', body, [s * .2, .42, .16], [.26, .36, .025], .01, { r: [-.18, s * -.16, 0] }); mark(k, c, [.2, .44, .182], .068, { r: [-.18, -.16, 0] });
   const d = new THREE.Vector3(0, Math.sin(.42), Math.cos(.42)), at = t => [0, .4 + d.y * t, .02 + d.z * t], rod = (a, b, r1, r2, col) => k.cyl('metal', col, at((a + b) / 2), r2, r1, b - a, { r: [PI / 2 - .42, 0, 0], seg: 14 }); rod(-.22, .2, .055, .05, dark); rod(.1, .95, .034, .022, '#5b6168'); rod(.93, 1.02, .034, .034, '#3b3e46'); k.marks.tip = at(1.04);
   for (let i = 0; i < 5; i++) k.cyl('metal', '#d9a441', [.42 + i * .05, .05, -.3], .02, .02, .22, { r: [PI / 2, 0, 0], seg: 8 }); return k;
 }
@@ -30,7 +30,7 @@ export function clutter44(k, h) { // round the board: sandbag nests, ammunition,
   for (const s of [-1, 1]) { coil(k, s * 11.8, -5.5, s * 11.4, 5, h, 26, .3); for (const z of [-2.6, 0, 2.7]) hedgehog(k, s * 12.8, h(s * 12.8, z) - .08, z, 1.2, z); }
 }
 export function litter44(h) { // close to the squares, but never on them
-  const k = new Kit(); k.coarse = .1; const lie = (us, x, z, r) => { const q = new Kit(); helmet(q, TEAM[us ? 1 : -1], 0, .13, { net: false }); k.graft(q, { p: [x, h(x, z) + .02, z], r, s: 1.15 }); }; lie(true, -6.35, -.3, [.5, .6, .3]); lie(false, 6.4, .5, [-.4, -.8, .2]); lie(false, -3.1, -6.6, [.2, 2, -.5]); lie(true, 5.6, 6.5, [2.7, 1, .2]);
+  const k = new Kit(); k.coarse = .1; const lie = (us, x, z, r) => { const q = new Kit(); helmet(q, TEAM[us ? 1 : -1], 0, .13, { net: false, loose: true }); k.graft(q, { p: [x, h(x, z) + .02, z], r, s: 1.15 }); }; lie(true, -6.35, -.3, [.5, .6, .3]); lie(false, 6.4, .5, [-.4, -.8, .2]); lie(false, -3.1, -6.6, [.2, 2, -.5]); lie(true, 5.6, 6.5, [2.7, 1, .2]);
   const rifle = (x, z, t) => { const y = h(x, z) + .035, c = Math.cos(t), s = Math.sin(t), at = u => [x + c * u, y, z + s * u]; k.tube('cloth', '#7b4d2b', [at(-.45), at(-.3), at(.22)], .028, { sides: 6, taper: .7 }); k.tube('metal', '#565b66', [at(-.15), at(.48)], .013, { sides: 5 }); }; rifle(-6.3, -.9, 1.1); rifle(6.3, .9, 1.9); rifle(-6.7, 4.0, .4); rifle(2.6, -6.75, .2);
   hedgehog(k, -7.2, h(-7.2, 5.6) - .06, 5.6, .8, .5); hedgehog(k, 7.2, h(7.2, -5.9) - .06, -5.9, .8, 1.9); crate(k, 6.75, h(6.75, 5), 5, .5, true, .9); crate(k, -6.6, h(-6.6, -4.9), -4.9, -.4, false, .9); can(k, 6.3, h(6.3, 5.5), 5.5, .9, true); can(k, -6.35, h(-6.35, -4.2), -4.2, .2, false);
   { const q = new Kit(); wheel(q, 0, 0, 0, .3, .13, { hub: '#6a7883' }); k.graft(q, { p: [-5.4, h(-5.4, 6.7) + .1, 6.7], r: [0, .4, 1.4] }); k.graft((() => { const w = new Kit(); wheel(w, 0, 0, 0, .3, .13, { hub: '#7b8440' }); return w; })(), { p: [6.9, h(6.9, -4.6) + .1, -4.6], r: [0, 1.2, 1.35] }); }

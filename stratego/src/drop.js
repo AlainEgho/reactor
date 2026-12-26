@@ -4,6 +4,7 @@ import { Kit, detail } from './kit.js';
 import { TEAM, stands, standing } from './figures.js';
 import { captain, jeep } from './figures44.js';
 import { cast } from './front.js';
+import { lifter } from './air.js';
 import { tracer, flash } from './boom.js';
 
 const PI = Math.PI, TAU = PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z), any = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp, soft = t => t * t * (3 - 2 * t), step = (t, a, b) => soft(clamp((t - a) / (b - a), 0, 1)), turn = d => Math.atan2(Math.sin(d), Math.cos(d)), HANG = 2.05;
@@ -17,12 +18,12 @@ function canopy(a, b, band) {
   k.add('flag', g, a, { paint: (x, y, z, q, i) => { const f = Math.floor(i / 6), s = f % S, ring = Math.floor(f / S); q.set(ring === R - 2 ? band : Math.floor(s / S * N) % 2 ? b : a); } });
   for (let i = 0; i < N; i++) { const u = i / N * TAU, th = 1.46, r = Math.sin(th) * rim; k.tube('flag', '#efe7d2', [[Math.cos(u) * .05, 0, Math.sin(u) * .05], [Math.cos(u) * r * .55, .8, Math.sin(u) * r * .55], [Math.cos(u) * r, 1.5 + Math.cos(th) * .72, Math.sin(u) * r]], .008, { sides: 3, len: 4 }); } const { geometry, materials } = k.build(); return () => { const m = new THREE.Mesh(geometry, materials); m.castShadow = true; return m; };
 }
-function crate(c) { const k = new Kit(), w = c.us ? '#a88a54' : '#8b95a0'; k.box('cloth', w, [0, .24, 0], [.62, .44, .46], .02); for (const y of [.07, .41]) k.box('cloth', c.us ? '#6d5630' : '#59646e', [0, y, 0], [.65, .05, .49], .01); for (const x of [-.2, .2]) k.box('cloth', '#e9dfc6', [x, .24, 0], [.05, .47, .49], .01); k.box('cloth', c.facing, [0, .25, .235], [.16, .16, .012], .004); k.box('cloth', c.facing, [0, .465, 0], [.2, .012, .2], .004); return cast(k); }
+function crate(c) { const k = new Kit(), w = c.hat ? c.tank : c.us ? '#a88a54' : '#8b95a0'; k.box('cloth', w, [0, .24, 0], [.62, .44, .46], .02); for (const y of [.07, .41]) k.box('cloth', c.hat ? c.tank2 : c.us ? '#6d5630' : '#59646e', [0, y, 0], [.65, .05, .49], .01); for (const x of [-.2, .2]) k.box('cloth', '#e9dfc6', [x, .24, 0], [.05, .47, .49], .01); k.box('cloth', c.facing, [0, .25, .235], [.16, .16, .012], .004); k.box('cloth', c.facing, [0, .465, 0], [.2, .012, .2], .004); return cast(k); }
 
 export class Drop {
   constructor(air) { this.air = air; Object.assign(this, { all: [], turn: 1, count: 0 }); this.made = {}; }
   kit(side) { // built once for each side, and only then
-    return this.made[side] ||= (() => { const T = TEAM[side], was = standing(); stands(false); detail(.62); const man = captain(T), car = jeep(T, true), q = { man: cast(man, ['legL', 'legR']), jeep: cast(car, ['axF', 'axB']), crate: crate(T), chute: T.us ? canopy('#f3ead2', '#aab377', '#2f74ea') : canopy('#e6e9ee', '#94a2ad', '#e0343a'), cargo: canopy('#ff9d3c', '#f6e6c4', T.facing), muzzle: man.marks.muzzle }; detail(1); stands(was); return q; })();
+    return this.made[side] ||= (() => { const T = TEAM[side], was = standing(); stands(false); detail(.62); const man = captain(T), car = jeep(T, true), q = { man: cast(man, ['legL', 'legR']), jeep: cast(car, ['axF', 'axB']), crate: crate(T), chute: T.hat ? canopy('#f3ead2', T.main, T.facing) : T.us ? canopy('#f3ead2', '#aab377', '#2f74ea') : canopy('#e6e9ee', '#94a2ad', '#e0343a'), cargo: canopy('#ff9d3c', '#f6e6c4', T.facing), muzzle: man.marks.muzzle }; detail(1); stands(was); return q; })();
   }
   // One of each, to be drawn out of sight at the start.
   sample() { return [1, -1].flatMap(s => { const q = this.kit(s); return [q.man(), q.jeep(), q.crate(), q.chute(), q.cargo()]; }); }
@@ -33,7 +34,7 @@ export class Drop {
     const list = air.spots(menu ? 9 : 11, menu ? 15 : 11, { inner: 6.05, gap: 1.05, clear: 1.45, seen: true, ok: p => p.dot(F) > (menu ? 3 : -4.4) }); if (list.length < 3) return false; this.count++;
     // As far forward as the aeroplanes can still be seen at the top of the picture.
     let f0 = 6; const v = V(); while (f0 > -4 && v.copy(F).multiplyScalar(f0).setY(H).project(cam).y > .7) f0 -= .3; if (menu) f0 = 9;
-    const kind = side > 0 ? 'dakota' : 'tante', team = [[0, 0], [-2.7, -4.6]].map(([f, back], i) => { const g = air.make(kind), o = F.clone().multiplyScalar(f0 + f).addScaledVector(dir, -L / 2 + back).setY(H + i * .3); g.scale.setScalar(1.3); const p = { g, t: 0, sec, o, dir, at: u => o.clone().addScaledVector(dir, u * L), drops: [], sway: i * 2 }; air.planes.push(p); return p; }); air.sound.play('drone', sec);
+    const kind = lifter(side), team = [[0, 0], [-2.7, -4.6]].map(([f, back], i) => { const g = air.make(kind), o = F.clone().multiplyScalar(f0 + f).addScaledVector(dir, -L / 2 + back).setY(H + i * .3); g.scale.setScalar(1.3); const p = { g, t: 0, sec, o, dir, at: u => o.clone().addScaledVector(dir, u * L), drops: [], sway: i * 2 }; air.planes.push(p); return p; }); air.sound.play('drone', sec);
     list.sort((a, b) => b.dot(F) - a.dot(F)).forEach((p, i) => {
       const f = team[i * 2 < list.length ? 0 : 1], q = this.kit(side), what = i === 1 ? 'crate' : i === list.length - 2 && list.length > 5 ? (Math.random() < .5 ? 'jeep' : 'crate') : 'man', t0 = sec * clamp((p.dot(dir) * any(.42, .62) - f.o.dot(dir) - .4) / L, .05, .95), root = new THREE.Group(), body = q[what](), chutes = Array.from({ length: what === 'jeep' ? 3 : 1 }, () => what === 'man' ? q.chute() : q.cargo());
       body.scale.setScalar(what === 'man' ? .92 : what === 'jeep' ? 1 : .95); body.position.y = -HANG; for (const [n, c] of chutes.entries()) { c.position.y = -HANG + (what === 'man' ? .72 : what === 'jeep' ? .6 : .42); c.rotation.set(what === 'jeep' ? Math.sin(n * 2.1) * .3 : 0, n, what === 'jeep' ? Math.cos(n * 2.1) * .3 : 0); root.add(c); } root.add(body); root.visible = false; air.world.scene.add(root);

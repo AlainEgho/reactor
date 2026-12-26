@@ -52,20 +52,20 @@ export class Game {
   bogged(s) { const p = this.cells[s]; if (!this.sky.mud || !p || !heavy(p.rank)) return false; const own = this.log.filter(m => m.side === p.side), last = own[own.length - 1]; return last?.id === p.id && this.cells.some((q, i) => q && i !== s && this.free(i).length); }
   movesFrom(s) { return this.bogged(s) ? [] : this.free(s); }
   moves() { const out = []; for (let s = 0; s < SIZE; s++) for (const to of this.movesFrom(s)) out.push({ from: s, to }); return out; }
-  // lit: one of the enemy's searchlights was on him, so now they know who he is.
+  // lit: one of the enemy's towers caught him, so they know who he is for their next turn. After it he is a stranger again, unless he ran or fought.
   play(from, to, { lit = false } = {}) {
     if (!this.movesFrom(from).includes(to)) throw Error(`illegal ${name(from)} ${name(to)}`);
     const p = this.cells[from], foe = this.cells[to], far = Math.abs(file(to) - file(from)) + Math.abs(row(to) - row(from)) > 1, e = { side: p.side, from, to, id: p.id };
-    this.cells[from] = null; if (this.sky.mist && !foe && !lit) e.veiled = true; else { p.moved = true; if (far || lit) p.seen = true; } if (lit) e.lit = true; // only a scout can run, but in the mist nobody sees it
+    this.cells[from] = null; if (this.sky.mist && !foe && !lit) e.veiled = true; else { p.moved = true; if (lit && !far && !p.seen) p.lit = true; if (far || lit) p.seen = true; } if (lit) e.lit = true; // only a scout can run, but in the mist nobody sees it
     if (!foe) { this.cells[to] = p; this.quiet++; } else {
-      const q = fight(p.rank, foe.rank); p.seen = foe.seen = true; Object.assign(e, { rank: p.rank, foe: foe.rank, foeId: foe.id, result: q }); this.quiet = 0;
+      const q = fight(p.rank, foe.rank); p.seen = foe.seen = true; delete p.lit; delete foe.lit; Object.assign(e, { rank: p.rank, foe: foe.rank, foeId: foe.id, result: q }); this.quiet = 0;
       if (q <= 0) this.lost[p.side].push(p.rank); if (q >= 0) this.lost[foe.side].push(foe.rank);
       this.cells[to] = q > 0 ? p : q < 0 ? foe : null;
       if (foe.rank === FLAG) this.end(p.side, 'flag');
     }
     return this.done(e);
   }
-  done(e) { this.fog = this.fog.filter(f => this.cells.filter(p => p && f.ids.includes(p.id) && p.side === f.side && !p.seen).length && !this.cells.some(p => p && p.seen && f.ids.includes(p.id) && p.side === f.side && p.rank === f.rank)); this.log.push(e); this.turn = -this.turn; if (this.winner === null) this.judge(); return e; }
+  done(e) { for (const p of this.cells) if (p?.lit && p.side !== e.side) { p.seen = false; delete p.lit; } this.fog = this.fog.filter(f => this.cells.filter(p => p && f.ids.includes(p.id) && p.side === f.side && !p.seen).length && !this.cells.some(p => p && p.seen && f.ids.includes(p.id) && p.side === f.side && p.rank === f.rank)); this.log.push(e); this.turn = -this.turn; if (this.winner === null) this.judge(); return e; }
   // Where a weapon can be used by the side whose turn it is.
   targets(kind) {
     if (this.winner !== null || !this.kit?.[this.turn][kind]) return []; const out = []; this.cells.forEach((p, s) => { if (p && (kind === 'smoke' ? p.side === this.turn && (p.seen || p.still) : p.side !== this.turn && (kind === 'radar' ? !p.seen && !p.still : p.seen && heavy(p.rank)))) out.push(s); }); return out;
