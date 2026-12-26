@@ -30,11 +30,12 @@ export function commander(key, side) {
 }
 const rest = () => { if (!studio) return; studio.r.dispose(); studio.r.forceContextLoss(); studio = null; };
 
-// ---------- The two buttons in the start menu, and the hall they open ----------
+// ---------- Two rows of flags in the start menu; the name in front of a row opens the hall, with the commanders ----------
 export function muster({ form, value, pick, calm, sound }) {
   const slot = { mine: form.elements.mine, foe: form.elements.foe }, dlg = $('hall'), cards = $('cards'); let turn = 'mine', raf = 0; [slot.mine.value, slot.foe.value] = pairOf(pick);
   const two = () => value('mode') === 'two', sideOf = w => { const first = two() || value('side') !== 'uk'; return (w === 'mine') === first ? 1 : -1; }, title = w => w === 'mine' ? two() ? 'First army' : 'Your army' : two() ? 'Second army' : 'Against';
-  function labels() { for (const w of ['mine', 'foe']) { const b = $(w + 'B'), k = slot[w].value; $(w + 'L').textContent = title(w); b.querySelector('span').textContent = short(k); b.querySelector('canvas').getContext('2d').drawImage(cloth(k), 0, 0, 60, 40); b.setAttribute('aria-label', `${title(w)}: ${ARMIES[k].name}. Change`); } }
+  function labels() { for (const w of ['mine', 'foe']) { const b = $(w + 'B'), k = slot[w].value; $(w + 'L').textContent = title(w); b.querySelector('span').textContent = short(k); b.setAttribute('aria-label', `${title(w)}: ${ARMIES[k].name}. See the commanders`); for (const f of $(w + 'F').children) { const on = f.dataset.key === k; f.setAttribute('aria-pressed', on); f.dataset.side = on ? sideOf(w) : ''; } } }
+  for (const w of ['mine', 'foe']) { const F = $(w + 'F'); F.innerHTML = KEYS.map(k => `<button type="button" data-key="${k}" aria-label="${ARMIES[k].name}" title="${short(k)}"><canvas width="96" height="64"></canvas></button>`).join(''); for (const f of F.children) f.firstChild.getContext('2d').drawImage(cloth(f.dataset.key), 0, 0, 96, 64); F.onclick = e => { const f = e.target.closest('button'); if (!f) return; turn = w; choose(f.dataset.key); if (!calm) f.animate([{ transform: 'scale(.88)' }, { transform: 'scale(1.16)' }, { transform: 'none' }], { duration: 280 }); }; }
   cards.innerHTML = KEYS.map(k => `<button type="button" class="card" data-key="${k}"><canvas width="156" height="112"></canvas><img alt=""><b>${short(k)}</b><i></i></button>`).join('');
   const all = [...cards.children];
   function room() { // everything in the hall as it is now
@@ -43,7 +44,7 @@ export function muster({ form, value, pick, calm, sound }) {
     const a = ARMIES[slot[turn].value]; $('hallText').innerHTML = `<b>${a.who[MARSHAL]}</b>${a.who[COLONEL]} · ${a.who[SPY]}`;
   }
   function choose(k) {
-    const other = turn === 'mine' ? 'foe' : 'mine'; if (slot[other].value === k) slot[other].value = slot[turn].value; slot[turn].value = k; sound.wake(); sound.preview(k); labels(); room();
+    const other = turn === 'mine' ? 'foe' : 'mine'; if (slot[other].value === k) slot[other].value = slot[turn].value; slot[turn].value = k; sound.wake(); sound.preview(k); labels(); if (!dlg.open) return; room();
     const c = all.find(c => c.dataset.key === k); if (!calm) c.animate([{ transform: 'scale(.94)' }, { transform: 'scale(1.05)' }, { transform: 'none' }], { duration: 300 });
   }
   const tick = t => { if (!dlg.open) return; for (const c of all) wave(c.firstChild, c.dataset.key, calm ? 1 : t / 1000 + c.dataset.key.charCodeAt(0)); if (!calm) raf = requestAnimationFrame(tick); };

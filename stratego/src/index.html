@@ -21,11 +21,12 @@
   <h1>The Hidden Hand</h1>
   <p class="lead">Two armies, and neither knows who stands where. Find their flag before they find yours.</p>
   <form id="form">
-    <fieldset><legend>Play against</legend><div class="opts">
+    <fieldset class="war"><legend>War</legend><div class="opts"><label><input type="radio" name="war" value="1944"><span>World War II</span></label><label><input type="radio" name="war" value="1815"><span>Waterloo</span></label></div></fieldset>
+    <div class="pair"><fieldset><legend>Play against</legend><div class="opts">
       <label><input type="radio" name="mode" value="ai" checked><span>The computer</span></label><label><input type="radio" name="mode" value="two"><span>A friend, here</span></label></div></fieldset>
     <fieldset data-ai><legend>Level</legend><div class="opts">
-      <label><input type="radio" name="level" value="easy" checked><span>Easy</span></label><label><input type="radio" name="level" value="medium"><span>Medium</span></label><label><input type="radio" name="level" value="hard"><span>Hard</span></label></div></fieldset>
-    <div class="pair"><div class="armies"><input type="hidden" name="mine"><input type="hidden" name="foe"><div><b id="mineL">Your army</b><button type="button" class="pick" id="mineB"><canvas width="60" height="40"></canvas><span></span></button></div><div><b id="foeL">Against</b><button type="button" class="pick" id="foeB"><canvas width="60" height="40"></canvas><span></span></button></div></div>
+      <label><input type="radio" name="level" value="easy" checked><span>Easy</span></label><label><input type="radio" name="level" value="medium"><span>Medium</span></label><label><input type="radio" name="level" value="hard"><span>Hard</span></label></div></fieldset></div>
+    <div class="pair"><div class="armies"><input type="hidden" name="mine"><input type="hidden" name="foe"><div class="row"><button type="button" class="pick" id="mineB"><small id="mineL"></small><span></span></button><div class="flags" id="mineF" role="group" aria-labelledby="mineL"></div></div><div class="row"><button type="button" class="pick" id="foeB"><small id="foeL"></small><span></span></button><div class="flags" id="foeF" role="group" aria-labelledby="foeL"></div></div></div>
     <fieldset data-ai><legend id="sideL">First move</legend><div class="opts">
       <label><input type="radio" name="side" value="fr" checked><span>You</span></label><label><input type="radio" name="side" value="uk"><span>They</span></label><label><input type="radio" name="side" value="any"><span>Either</span></label></div></fieldset></div>
     <div class="pair"><fieldset><legend>Rules</legend><div class="opts"><label><input type="radio" name="rules" value="special" checked><span>Special weapons</span></label><label><input type="radio" name="rules" value="classic"><span>Classic</span></label></div></fieldset>
@@ -54,7 +55,7 @@
       <fieldset class="raids"><legend>Planes, guns, alarms</legend><div class="opts"><label><input type="radio" name="raids" value="1"><span>Now and then</span></label><label><input type="radio" name="raids" value="0"><span>Never</span></label></div></fieldset>
       <div class="twin"><fieldset><legend>Time</legend><div class="opts"><label><input type="radio" name="time" value="live" checked><span>Live</span></label><label><input type="radio" name="time" value="night"><span>Night</span></label><label><input type="radio" name="time" value="day"><span>Day</span></label></div></fieldset>
       <fieldset class="live"><legend>Weather</legend><div class="opts"><label><input type="checkbox" data-live="weather"><span>Live</span></label></div></fieldset></div>
-      <fieldset><legend>Armies</legend><div class="opts"><label><input type="radio" name="era" value="1"><span>1944</span></label><label><input type="radio" name="era" value="0"><span>Waterloo</span></label></div></fieldset>
+      <fieldset><legend>War</legend><div class="opts"><label><input type="radio" name="era" value="1"><span>World War II</span></label><label><input type="radio" name="era" value="0"><span>Waterloo</span></label></div></fieldset>
     </form>
     <p id="status"></p>
     <div class="btns">
