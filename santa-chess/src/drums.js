@@ -11,14 +11,14 @@ const SCORE = CADENCE.repeat(IN / 4) + SHOW + CADENCE.repeat(4) + '9.......', HI
 
 const L1 = FAR - CLEAR - R, ARC = Math.PI * R / 2, MID = 2 * (WING - R), LONG = 2 * L1 + 2 * ARC + MID;
 // The way they take, seen from the side they come up on: straight in, along the board, and out again. n: outwards, d: along.
-function way(s) {
+export function way(s) {
   if (s < L1) return { n: FAR - s, d: -WING, a: 0 };
   if ((s -= L1) < ARC) { const q = s / R; return { n: CLEAR + R - Math.sin(q) * R, d: -WING + R - Math.cos(q) * R, a: q }; }
   if ((s -= ARC) < MID) return { n: CLEAR, d: -WING + R + s, a: Math.PI / 2 };
   if ((s -= MID) < ARC) { const q = s / R; return { n: CLEAR + R - Math.cos(q) * R, d: WING - R + Math.sin(q) * R, a: Math.PI / 2 + q }; }
   return { n: CLEAR + R + s - ARC, d: WING, a: Math.PI };
 }
-const soft = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+export const LONGWAY = LONG, soft = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 
 export class Drums {
   constructor(scene) { this.scene = scene; this.corps = {}; this.wait = 16; this.on = null; }

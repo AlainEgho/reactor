@@ -75,7 +75,8 @@ const spotted = () => { const c = document.createElement('canvas'); c.width = c.
 
 export class Air {
   // height(x, z): where the ground is. hit(p, size): somebody may want to jump.
-  constructor({ stage, world, sound, table, height, hit }) { Object.assign(this, { c: { stage, world, sound }, stage, world, sound, table, height, hit, planes: [], bombs: [], scars: [], spare: Object.fromEntries(Object.keys(PLANE).map(k => [k, []])), keep: [], wait: 3.5, turn: 0, puff: 0, count: 0 }); this.drop = new Drop(this); if (!stage.calm) this.warm(); }
+  constructor({ stage, world, sound, table, height, hit }) { Object.assign(this, { c: { stage, world, sound }, stage, world, sound, table, height, hit, planes: [], bombs: [], scars: [], spare: Object.fromEntries(Object.keys(PLANE).map(k => [k, []])), keep: [], wait: 3.5, turn: 0, puff: 0, count: 0 }); this.drop = this.lift(); if (!stage.calm) this.warm(); }
+  lift() { return new Drop(this); }
   // Draw one of everything out of sight at the start, so the first raid does not make the game stumble.
   warm() {
     const W = this.world.scene, m = this.bomb(), all = Object.keys(PLANE).map(k => this.make(k)), extra = this.drop.sample(), low = V(0, -30, 0); for (const g of [m, ...extra, ...all]) { g.position.copy(low); g.traverse(o => { o.frustumCulled = false; }); W.add(g); } fireball(this.world, this.stage, low, .1); flash(this.c, low, .1); tracer(this.c, low, V(0, -31, 0)); this.scar(low, .1); this.scars[0].m.frustumCulled = false; let n = 0;

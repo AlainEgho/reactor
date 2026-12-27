@@ -1,5 +1,6 @@
 // The armies of 1944 and their guests: who they are, what they wear, which flag they carry and what they sound like. Nothing is drawn here.
 // Any two of them can meet. Side 1 always wears blue bands and side -1 red ones, so whoever fights, one look tells them apart.
+import { CLANS } from './era.js';
 import { SPY, SCOUT, MINER, SERGEANT, LIEUTENANT, CAPTAIN, MAJOR, COLONEL, GENERAL, MARSHAL, BOMB, FLAG } from './engine.js';
 
 const who = (spy, scout, miner, sergeant, lieutenant, captain, major, colonel, general, marshal, bomb, flag) => ({ [SPY]: spy, [SCOUT]: scout, [MINER]: miner, [SERGEANT]: sergeant, [LIEUTENANT]: lieutenant, [CAPTAIN]: captain, [MAJOR]: major, [COLONEL]: colonel, [GENERAL]: general, [MARSHAL]: marshal, [BOMB]: bomb, [FLAG]: flag });
@@ -47,14 +48,22 @@ export const ARMIES = {
 for (const [k, a] of Object.entries(ARMIES)) { a.key = k; a.flag = FLAGS[k]; }
 export const KEYS = Object.keys(ARMIES);
 
+// Stirling, 1297. Only these two meet there; how they look is in figures97.js.
+const CLANSMEN = {
+  1: { key: 'sc', name: 'The Scots', adj: 'Scottish', lang: 'en', cry: 'To arms! To arms!', say: 'To arms! To arms!', plane: ['bomber', 'dakota'],
+    who: who('The wandering harper', 'Horn blower of the glens', 'The carpenter of Stirling Bridge', 'Spearman of the schiltron', 'Bowman of Ettrick Forest', 'Chief of a clan', 'Gallowglass of the isles', 'Hill rider', 'Andrew Moray', 'William Wallace', 'Pitch, straw and stakes', 'The Saltire') },
+  [-1]: { key: 'en', name: 'The English', adj: 'English', lang: 'en', cry: 'To arms! To arms!', say: 'To arms! To arms!', plane: ['bomber', 'dakota'],
+    who: who('The friar who is no friar', 'King’s messenger', 'Miner of the Forest of Dean', 'Man-at-arms', 'Longbowman', 'Captain of the castle guard', 'Knight on foot', 'Knight of the king', 'Earl de Warenne', 'Edward Longshanks', 'Pitch, straw and stakes', 'The three lions') },
+};
+
 // Who is fighting: two different armies, the first to move first. The Allies and the Germans unless somebody chose otherwise.
 export const pairOf = p => Array.isArray(p) && p.length === 2 && p[0] !== p[1] && p.every(k => Object.hasOwn(ARMIES, k)) ? [...p] : ['us', 'ge'];
 let saved = null; try { saved = JSON.parse(localStorage.getItem('hiddenhand:armies')); } catch { /* no saved settings */ }
-export const PAIR = pairOf(saved), ARMY = { 1: ARMIES[PAIR[0]], [-1]: ARMIES[PAIR[1]] };
+export const PAIR = pairOf(saved), ARMY = CLANS ? CLANSMEN : { 1: ARMIES[PAIR[0]], [-1]: ARMIES[PAIR[1]] };
 const BAND = { 1: { facing: '#2f74ea', base: '#2f62cc' }, [-1]: { facing: '#e0343a', base: '#cf2a2c' } };
 export const dressed = (key, side) => ({ ...ARMIES[key].team, ...BAND[side], key });
 export const TEAM44 = { 1: dressed(PAIR[0], 1), [-1]: dressed(PAIR[1], -1) };
 export const WHO44 = { 1: ARMY[1].who, [-1]: ARMY[-1].who }, SIDE44 = { 1: ARMY[1].name, [-1]: ARMY[-1].name };
 
 // "The Allies’ captain", but "The Japanese captain".
-export const possessive = s => /(French|British|Japanese)$/.test(s) ? s : s + (s.endsWith('s') ? '’' : '’s');
+export const possessive = s => /(French|British|Japanese|English)$/.test(s) ? s : s + (s.endsWith('s') ? '’' : '’s');

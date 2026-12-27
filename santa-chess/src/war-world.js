@@ -200,10 +200,11 @@ export class WarWorld extends World {
     this.fires.push({ p: new THREE.Vector3(x, y + .25, z), next: 0 });
   }
 
+  mount(side) { return rider(side > 0 ? FR : UK, true); }
   // A squadron at the gallop; whose side it rides for depends on who is winning.
   squadron(side) {
     if (this.troops[side]) return this.troops[side];
-    const kit = rider(side > 0 ? FR : UK, true), body = kit.build(''), limbs = [...kit.rig().limbs, kit.part('tail')], g = new THREE.Group(); g.visible = false;
+    const kit = this.mount(side), body = kit.build(''), limbs = [...kit.rig().limbs, kit.part('tail')], g = new THREE.Group(); g.visible = false;
     g.userData.men = Array.from({ length: 7 }, (_, i) => {
       const h = new THREE.Group(), b = new THREE.Mesh(body.geometry, body.materials); h.add(b); h.userData.limbs = {}; h.userData.o = i * 1.3; h.userData.lag = i * .02 + (i % 2) * .008; h.userData.off = [(0), 1.5, -1.5, .4, 1.9, -1.1, .6][i];
       for (const l of limbs) { const m = new THREE.Mesh(l.geometry, l.materials); m.position.set(...l.p); h.add(m); h.userData.limbs[l.tag] = m; } h.scale.setScalar(1.45); g.add(h); return h;
@@ -248,6 +249,9 @@ export class WarWorld extends World {
     if ((this.nextVolley -= dt) < 0) { this.nextVolley = rand(7, 13); this.volley(); }
     if ((this.nextShot -= dt) < 0) { this.nextShot = rand(5, 10); this.fire(); }
     this.drums.update(dt, !this.fly, () => this.eye?.() || { az: 0 }, (v, down) => this.boom?.(down ? 'drum' : 'stick', v), (what, side) => this.order?.(what, side));
+    this.gallop(dt, t);
+  }
+  gallop(dt, t) {
     if (!this.fly) return;
     const f = this.fly, R = f.low ? 9.2 : 21.5, g = this.squadron(f.side); f.t += dt / (f.low ? 10 : 15); if (f.t >= 1) { this.fly = null; g.visible = false; return; }
     g.visible = true;

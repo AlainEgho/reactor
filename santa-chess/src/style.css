@@ -190,9 +190,29 @@ body:has(#over:not([hidden])) #bar{visibility:hidden}
 @media (max-aspect-ratio:21/20){[data-theme=orcs] h1{font-size:clamp(54px,18.500vw,104px)}}
 @media (max-width:420px),(max-height:640px){[data-theme=orcs]{font-size:16.500px}[data-theme=orcs] .lead{font-size:18px}}
 @media (max-height:520px) and (min-aspect-ratio:21/20){[data-theme=orcs] h1{font-size:46px}[data-theme=orcs] .tag .nm{font-size:15px}}
+/* ---------- Stirling: vellum, slate and bronze ---------- */
+[data-theme=scots]{
+  --night:#101a1f;--veil:rgba(14,27,33,.88);--shade:10,24,31;--paper:#efe6cd;--paper2:#d8cba6;--ink:#1d2420;--soft:#54604f;
+  --berry:#1f4fa8;--berry2:#12306a;--holly:#1d6a45;--gold:#ffcf6b;--cream:#f6efdc;--one:#2f6fe0;--two:#c8202c;
+  --head:"Uncial Antiqua","Alegreya",Georgia,serif;--text:"Alegreya",Georgia,serif;font-size:18px;
+}
+[data-theme=scots] h1{font-weight:400;font-size:clamp(50px,6.600vw,92px);line-height:.98;letter-spacing:0;text-shadow:0 2px 0 #12306a,0 4px 24px rgba(0,0,0,.65)}
+[data-theme=scots] h2,[data-theme=scots] #toast,[data-theme=scots] #hoho,[data-theme=scots] .tag .nm{font-family:var(--text);font-weight:700}
+[data-theme=scots] .lead{font-size:20px;line-height:1.3}
+[data-theme=scots] .main,[data-theme=scots] .opts span,[data-theme=scots] #toast,[data-theme=scots] #status,[data-theme=scots] .second{border-radius:5px}
+[data-theme=scots] .main{font-size:22px;border:2px solid #e2b75c;box-shadow:inset 0 0 0 1px rgba(255,240,200,.35),inset 0 -4px 0 var(--berry2)}[data-theme=scots] .main:hover{background:#2860c4}[data-theme=scots] .main:active{box-shadow:inset 0 -1px 0 var(--berry2)}
+[data-theme=scots] .btns,[data-theme=scots] .btns button,[data-theme=scots] #panel,[data-theme=scots] #over,[data-theme=scots] dialog,[data-theme=scots] #promoRow button,[data-theme=scots] #hoho{border-radius:5px}
+[data-theme=scots] #panel,[data-theme=scots] #over,[data-theme=scots] dialog{border:2px solid #a9822f;box-shadow:inset 0 0 0 1px #fff6da,0 14px 44px rgba(0,0,0,.5)}
+[data-theme=scots] .tag{clip-path:none;padding-left:14px;border:2px solid #a9822f;border-radius:5px}[data-theme=scots] .tag::before{display:none}[data-theme=scots] .tag:not(.turn){background:#b9b397}[data-theme=scots] .tag:not(.turn) .who{color:#39443a}
+[data-theme=scots] .tag .who{font-size:15px}[data-theme=scots] #moves,[data-theme=scots] .got{font-variant-numeric:lining-nums}[data-theme=scots] #over h2{font-size:38px}
+@media (max-aspect-ratio:21/20){[data-theme=scots] h1{font-size:clamp(44px,14.500vw,80px)}}
+@media (max-height:520px) and (min-aspect-ratio:21/20){[data-theme=scots] h1{font-size:40px}[data-theme=scots] .tag .nm{font-size:15px}}
 /* Short, wide windows: the choices go side by side so Start stays in view. */
 @media (max-height:660px) and (min-aspect-ratio:21/20){#menu{width:min(780px,100%)}#form{grid-template-columns:auto auto;gap:14px 34px;align-items:end}#form .go{grid-column:1}#form .link{justify-self:start}}
 @media (max-height:420px) and (min-aspect-ratio:21/20){.lead{display:none}h1{margin-bottom:10px}}
-/* Four battles to choose from: smaller choices on small phones, so they stay on one line. */
+/* Five battles to choose from: smaller choices on small phones. */
 @media (max-width:420px),(max-height:640px) and (min-aspect-ratio:21/20){[data-theme] .opts{gap:6px}[data-theme] .opts span{padding:8px 10px 9px;font-size:14.500px}}
 @media (max-width:375px){[data-theme] .opts{gap:5px}[data-theme] .opts span{padding:8px 8px 9px;font-size:14px}}
+/* The five battles on one line of their own on phones held sideways, and a tighter menu on short upright ones. */
+@media (max-height:420px) and (min-aspect-ratio:21/20){#menu{padding-top:8px}#form{gap:7px 34px}#form fieldset:first-of-type{grid-column:1/-1}#form .go{grid-column:auto}#form .main{padding-top:10px;padding-bottom:12px}}
+@media (max-height:700px) and (max-aspect-ratio:21/20){[data-theme] .lead{font-size:16.500px;line-height:1.25}[data-theme] h1{font-size:clamp(36px,12.500vw,60px)}#form{gap:10px}[data-theme] .opts span{padding-top:7px;padding-bottom:8px}}

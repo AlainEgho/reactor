@@ -1,4 +1,5 @@
 // All sound is synthesised, so there is nothing to download. The tunes are traditional and out of copyright.
+import { PIPES, COURT } from '../../scots/tunes.js';
 let ac, out, musicOut, timer = 0;
 const boot = () => {
   if (ac) return ac.state === 'suspended' ? ac.resume() : 0;
@@ -195,12 +196,47 @@ BANDS.orcs = { tunes: () => EPICS, play: (n, u, d, beat, k) => {
   const low = n.slice(0, -1) + (+n.slice(-1) - 1); brass(n, u, d * beat * .94, .10, musicOut); if (d >= 1) { brass(low, u, d * beat * .9, .055, musicOut); skin(u, k % 4 ? .3 : .55, musicOut); } if (d >= 2) { skin(u + beat, .2, musicOut); skin(u + beat * 1.5, .28, musicOut); snare(u + beat, .07, musicOut); }
   if (k % 7 === 0) choir(['D4', 'A4', k % 2 ? 'F4' : 'D5'], u, beat * 6, .16, musicOut); } };
 
+// ---------- Scotland: bagpipes, war horns, longbows and a very large engine ----------
+// The chanter of the pipes: a bright double reed that never stops for breath, with a quick grace note before each new one.
+function pipe(n, t, len, vol = .1, dest = out, grace = true) {
+  const f = hz(n), b = ac.createBiquadFilter(), h = ac.createBiquadFilter(), g = ac.createGain(); b.type = 'peaking'; b.frequency.value = 1250; b.gain.value = 11; b.Q.value = .9; h.type = 'highpass'; h.frequency.value = 420; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.setValueAtTime(vol, t + Math.max(.02, len - .012)); g.gain.linearRampToValueAtTime(0, t + len + .012); b.connect(h); h.connect(g); g.connect(dest);
+  for (const [k, w, y] of [[1, .55, 'sawtooth'], [1.003, .4, 'square'], [2.001, .16, 'sawtooth']]) { const o = ac.createOscillator(), q = ac.createGain(); o.type = y; if (grace && len > .12) { o.frequency.setValueAtTime(f * k * 1.5, t); o.frequency.setValueAtTime(f * k, t + .028); } else o.frequency.value = f * k; q.gain.value = w; o.connect(q); q.connect(b); o.start(t); o.stop(t + len + .02); }
+}
+function drones(root, t, len, vol = .05, dest = out) { for (const [oct, w] of [[2, 1], [3, .6], [3, .5]]) { const f = hz(root + oct) * (1 + Math.random() * .002), o = ac.createOscillator(), l = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f; l.type = 'lowpass'; l.frequency.value = f * 7; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * w, t + .06); g.gain.setValueAtTime(vol * w, t + len - .06); g.gain.linearRampToValueAtTime(0, t + len + .05); o.connect(l); l.connect(g); g.connect(dest); o.start(t); o.stop(t + len + .06); } }
+const shawm = (n, t, len, vol = .1, dest = out) => { brass(n, t, len, vol * .8, dest); const o = tone(hz(n) * 2, t, len, vol * .16, 'square', dest); void o; };
+const pluck = (n, t, vol = .12, dest = out) => { const f = hz(n); tone(f, t, .9, vol, 'triangle', dest); tone(f * 2, t, .4, vol * .4, 'triangle', dest); tone(f * 3, t, .16, vol * .2, 'sine', dest); };
+// A word shouted by many throats: each syllable is [vowel, length, pitch].
+const VOWEL = { a: [[730, 4, 1.4], [1150, 5, 1], [2500, 7, .25]], o: [[480, 4, 1.4], [860, 5, .9], [2400, 8, .2]], u: [[330, 4, 1.4], [820, 6, .6], [2300, 8, .15]], e: [[480, 4, 1.2], [1850, 6, .8], [2550, 8, .4]], i: [[310, 4, 1.2], [2200, 7, .7], [2950, 8, .4]] };
+function chant(t, word, vol = .3, men = 6) { let u = t; for (const [v, len, p] of word) { for (let i = 0; i < men; i++) { const k = .84 + i * .075 + Math.random() * .05, s = u + Math.random() * .035; call(ac, out, s, { len: len * 1.1, pitch: [150 * p * k, 176 * p * k, 128 * p * k], mouth: VOWEL[v], breath: .22, air: 1700, growl: i % 2 ? 0 : 23, vol: vol * (1.1 - i * .08) }); } u += len; } }
+const ALBA = [['a', .2, 1.05], ['a', .14, .92], ['u', .13, .95], ['a', .72, 1.22]], GEORGE = [['e', .24, 1.05], ['o', .66, 1.18]];
+const twang = (t, vol = .3) => { drop(t, 330, 118, .16, vol); tone(172, t, .22, vol * .35, 'triangle'); noiseHit(t + .015, .32, vol * .7, 'bandpass', 3100, 900, 1.3, out, .02); };
+const tabor = (t, v = 1, dest = out) => { drop(t, 165, 78, .24, .5 * v, dest); noiseHit(t, .06, .26 * v, 'bandpass', 1500, 600, .7, dest); };
+const lvl = v => v > 0 && v <= 1 ? v : 1;
+const SCOTS = {
+  pick: t => { drop(t, 240, 130, .08, .28); tone(2100, t, .12, .025); }, move: t => { drop(t, 175, 70, .1, .34); noiseHit(t, .09, .26, 'bandpass', 700, 320); }, step: t => { drop(t, 125, 58, .08, .26); noiseHit(t, .07, .2, 'bandpass', 620 + Math.random() * 260, 300); noiseHit(t + .02, .03, .05, 'highpass', 5200, 4200); }, no: t => drop(t, 130, 70, .16, .35), roll: t => { noiseHit(t, .4, .26, 'bandpass', 420, 820, .8, out, .14); drop(t, 150, 80, .1, .2); drop(t + .2, 165, 90, .08, .14); },
+  gallop: t => WAR.gallop(t), hoofs: t => { for (const d of [0, .06, .13, .19]) hoof(t + d, .42); noiseHit(t, .3, .16, 'lowpass', 700, 200); }, whinny: t => whinny(t, .32), nicker: t => WAR.nicker(t), stomp: t => { skin(t, .7); hoof(t + .04, .5); },
+  throw: t => { noiseHit(t, .24, .3, 'bandpass', 600, 2200, 1.3, out, .05); drop(t, 200, 110, .08, .15); }, bow: t => twang(t, .32), thud: t => { drop(t, 220, 85, .09, .32); noiseHit(t, .06, .25, 'bandpass', 1400, 500); tone(410, t + .01, .18, .03, 'triangle'); }, chop: t => { noiseHit(t, .05, .5, 'bandpass', 1900, 700); drop(t, 200, 75, .13, .5); tone(2300, t, .14, .05); }, stab: t => { clash(t, .06); drop(t, 160, 62, .12, .4); noiseHit(t, .05, .25, 'bandpass', 2400, 1200); }, lance: t => { noiseHit(t, .07, .6, 'bandpass', 1500, 500); drop(t, 170, 52, .2, .6); for (let i = 0; i < 4; i++) noiseHit(t + .05 + i * .04, .03, .16, 'highpass', 3600, 2200); }, blade: t => clash(t, .1 + Math.random() * .04), clang: t => { clash(t, .14); tone(1240, t, .7, .04); }, shield: t => { drop(t, 250, 92, .12, .45); noiseHit(t, .05, .3, 'bandpass', 1200, 500); clash(t, .03); }, bang: (t, v) => { drop(t, 235, 95, .1, .5 * lvl(v)); noiseHit(t, .04, lvl(v) * .3, 'bandpass', 1300, 600); },
+  blast: t => { pipe('D5', t, .2, .16); pipe('E5', t + .02, .22, .1); drones('A', t, .3, .09); noiseHit(t, .16, .2, 'bandpass', 900, 2400); }, pipes: t => { drones('A', t, .95, .05); ['E5', 'D5', 'C#5', 'A4', 'E5', 'A5'].forEach((n, i) => pipe(n, t + .06 + i * .13, i > 4 ? .26 : .125, .075)); }, phrase: t => { drones('C', t, 2.3, .03); let u = t + .1; for (const [n, d] of [['C5', 1], ['C5', .75], ['D5', .25], ['E5', .75], ['C5', .25], ['E5', .75], ['G5', .25], ['C5', 1.4]]) { pipe(n, u, d * .36, .04); u += d * .36; } },
+  band: (t, o) => { if (o.side > 0) pipe(o.n, t, o.len, .085 * o.v); else { shawm(o.n, t, o.len * .94, .13 * o.v); if (o.len > .5) shawm(o.n.slice(0, -1) + (+o.n.slice(-1) - 1), t, o.len * .9, .06 * o.v); } }, drone: (t, o) => { if (o.side > 0) drones(o.root, t, o.len, .05 * o.v); }, tabor: (t, v) => tabor(t, .55 * v),
+  creak: (t, v) => { for (let i = 0; i < 3; i++) call(ac, out, t + i * .11, { len: .12, pitch: [82 + i * 9, 96 + i * 12, 78], mouth: [[620, 9, 1.2], [1480, 11, .7]], breath: .1, air: 900, growl: 41, vol: .34 * lvl(v) }); }, fling: (t, v) => { const k = lvl(v); drop(t, 92, 40, .5, .7 * k); noiseHit(t, .12, .5 * k, 'bandpass', 900, 380); noiseHit(t + .08, .6, .4 * k, 'bandpass', 380, 1500, .9, out, .16); drop(t + .3, 120, 60, .2, .4 * k); }, blaze: t => { noiseHit(t, .8, .65, 'lowpass', 1500, 140, .7, out, .02); drop(t, 105, 36, .55, .8); for (let i = 0; i < 5; i++) noiseHit(t + .15 + i * .07, .05, .1, 'bandpass', 1900, 600); },
+  far: t => { for (let i = 0; i < 2; i++) noiseHit(t + i * .2, .2, .05, 'bandpass', 300, 600); }, land: t => { noiseHit(t, 1.1, .32, 'lowpass', 420, 60); drop(t, 74, 30, .8, .4); }, volley: t => { for (let i = 0; i < 9; i++) drop(t + Math.random() * .22, 300, 120, .1, .05); noiseHit(t + .1, 1.7, .16, 'bandpass', 2600, 900, 1.1, out, .4); }, rain: t => { for (let i = 0; i < 16; i++) { const u = t + Math.random() * .5; drop(u, 230, 90, .07, .05); noiseHit(u, .04, .05, 'bandpass', 1500, 500); } },
+  hai: t => chant(t, [['a', .16, 1.1]], .16, 3), shout: (t, v) => cheer(t, .8 * lvl(v)), roar: t => { cheer(t, .34); horn(t + .1, .12, 'D3', 'A3'); }, trumpet: t => { for (const [n, d, l] of [['G4', 0, .1], ['G4', .13, .1], ['D5', .26, .42]]) shawm(n, t + d, l, .13); }, alba: t => { chant(t, ALBA, .4); cheer(t + .55, .2); }, george: t => { SCOTS.trumpet(t); chant(t + .3, GEORGE, .4); },
+  falcon: (t, v) => { for (let i = 0; i < 4; i++) call(ac, out, t + i * .13, { len: .12, pitch: [1500, 2250 - i * 90, 1300], mouth: [[2300, 3, 1], [4100, 4, .6]], breath: .2, air: 4200, growl: 60, vol: .16 * lvl(v) }); }, harp: t => ['D5', 'F5', 'A5', 'D6', 'F6'].forEach((n, i) => pluck(n, t + i * .055, .12)),
+  take: (t, side) => { clash(t, .1); skin(t + .03, .8); noiseHit(t + .05, .25, .35, 'lowpass', 1300, 200); void side; }, check: t => { horn(t, .17, 'D3', 'A3'); tabor(t, .7); tabor(t + .5, .8); }, gift: (t, side) => { for (let i = 0; i < 5; i++) tabor(t + i * .1, .3 + i * .12); if (side < 0) for (const [n, d, l] of [['F4', .5, .14], ['A4', .65, .14], ['C5', .8, .14], ['F5', .95, .7]]) shawm(n, t + d, l, .14); else { drones('A', t + .4, 1.5, .05); for (const [n, d, l] of [['A4', .5, .14], ['C#5', .65, .14], ['E5', .8, .14], ['A5', .95, .8]]) pipe(n, t + d, l, .1); } cheer(t + .8, .24); },
+  lose: t => { drones('A', t, 3.4, .05); ['E5', 'D5', 'C5', 'A4'].forEach((n, i) => { pipe(n, t + i * .75, .74, .07); tabor(t + i * .75, .8); }); },
+  win: (t, side) => { cheer(t, .3); let u = t + .5; if (side > 0) { drones('C', u, 7, .05); for (const [n, d] of parse(PIPES.brave.notes).slice(0, 24)) { pipe(n, u, d * .38, .1); if (d >= 1) tabor(u, .7); u += d * .38; } } else for (const [n, d] of parse(COURT.meadow.notes).slice(0, 26)) { shawm(n, u, d * .2, .14); if (d >= 2) tabor(u, .7); u += d * .21; } chant(t + .9, side > 0 ? ALBA : GEORGE, .3); },
+};
+BANDS.scots = { tunes: () => [PIPES.skye, COURT.meadow, PIPES.brave, COURT.procession, PIPES.gathering], play: (n, u, d, beat, k, tune) => {
+  const len = d * beat; if (Object.values(PIPES).includes(tune)) { pipe(n, u, len, .075, musicOut); if (k % 4 === 0) drones(tune.root || 'C', u, beat * 5, .042, musicOut); if (d >= 1) tabor(u, k % 4 ? .28 : .5, musicOut); }
+  else { pluck(n, u, .22, musicOut); shawm(n, u, len * .9, .05, musicOut); if (d >= 1) { pluck((tune.root || 'D') + '3', u, .16, musicOut); tabor(u, .22, musicOut); } if (d >= 2) pluck(n.slice(0, -1) + (+n.slice(-1) - 1), u + beat, .14, musicOut); } } };
+
 export const sound = {
   on: true, music: false, id: 'xmas',
   wake() { try { boot(); } catch { /* no audio on this device */ } },
   play(kind, side = 1) {
     if (!this.on || !ac) return;
     const t = ac.currentTime + .01;
+    if (this.id === 'scots') { SCOTS[kind]?.(t, side); return; }
     if (this.id === 'orcs') { ORCS[kind]?.(t, side); return; }
     if (this.id === 'norse') { if (kind === 'win') { if (side > 0) thunder(t, .7); else ghostly(t, -1, .3); horn(t + .3, .2); saga(1, t + 1.4, 15, .85, .17); cheer(t + 1.2, .25); } else NORSE[kind]?.(t, side); return; }
     if (this.id === 'war') { if (kind === 'win') { cannonShot(t, .7); march(side < 0 ? 'king' : 'marseillaise', t + .5, side < 0 ? 14 : 17, .8); } else WAR[kind]?.(t, side); return; }
@@ -234,7 +270,7 @@ export const sound = {
       const step = () => {
         if (!this.music) return;
         if (document.hidden) { u = Math.max(u, ac.currentTime + .1); timer = setTimeout(step, 400); return; }
-        while (k < list.length && u < ac.currentTime + .35) { const [n, d] = list[k++]; band.play(n, u, d, beat, k - 1); u += d * beat; }
+        while (k < list.length && u < ac.currentTime + .35) { const [n, d] = list[k++]; band.play(n, u, d, beat, k - 1, list0[i % list0.length]); u += d * beat; }
         timer = setTimeout(k < list.length ? step : () => run(i + 1), k < list.length ? 120 : 2200);
       };
       step();

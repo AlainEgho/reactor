@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>The Hidden Hand</title>
-<meta name="description" content="Two hidden armies meet in Normandy at sunrise. Find the enemy’s flag before they find yours. A 3D game for one or two players.">
+<meta name="description" content="Two hidden armies meet at sunrise, in Normandy, at Waterloo or at Stirling Bridge. Find the enemy’s flag before they find yours. A 3D game for one or two players.">
 <meta name="theme-color" content="#15110e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23f3c566'/%3E%3Ccircle cx='16' cy='16' r='12.5' fill='%231c3d8c'/%3E%3Cpath d='M11 25V8m1 0c4-2 7 2 11 0v8c-4 2-7-2-11 0' fill='%23fffaf0' stroke='%23fffaf0' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>/*LOADER*/</style>
@@ -21,7 +21,7 @@
   <h1>The Hidden Hand</h1>
   <p class="lead">Two armies, and neither knows who stands where. Find their flag before they find yours.</p>
   <form id="form">
-    <fieldset class="war"><legend>War</legend><div class="opts"><label><input type="radio" name="war" value="1944"><span>World War II</span></label><label><input type="radio" name="war" value="1815"><span>Waterloo</span></label></div></fieldset>
+    <fieldset class="war"><legend>War</legend><div class="opts"><label><input type="radio" name="war" value="1815"><span>Waterloo</span></label><label><input type="radio" name="war" value="1297"><span>Scotland</span></label><label><input type="radio" name="war" value="1944"><span>World War II</span></label></div></fieldset>
     <div class="pair"><fieldset><legend>Play against</legend><div class="opts">
       <label><input type="radio" name="mode" value="ai" checked><span>The computer</span></label><label><input type="radio" name="mode" value="two"><span>A friend, here</span></label></div></fieldset>
     <fieldset data-ai><legend>Level</legend><div class="opts">
@@ -52,10 +52,10 @@
       <fieldset><legend>Stands and dots</legend><div class="opts"><label><input type="radio" name="discs" value="0"><span>None</span></label><label><input type="radio" name="discs" value="1"><span>Blue and red</span></label></div></fieldset>
       <fieldset><legend>Pieces look at</legend><div class="opts"><label><input type="radio" name="faces" value="1"><span>Me</span></label><label><input type="radio" name="faces" value="0"><span>The enemy</span></label></div></fieldset>
       <fieldset><legend>Watch fights</legend><div class="opts"><label><input type="radio" name="near" value="1"><span>Close up</span></label><label><input type="radio" name="near" value="0"><span>From above</span></label></div></fieldset>
-      <fieldset class="raids"><legend>Planes, guns, alarms</legend><div class="opts"><label><input type="radio" name="raids" value="1"><span>Now and then</span></label><label><input type="radio" name="raids" value="0"><span>Never</span></label></div></fieldset>
+      <fieldset class="raids"><legend id="raidsL">Planes, guns, alarms</legend><div class="opts"><label><input type="radio" name="raids" value="1"><span>Now and then</span></label><label><input type="radio" name="raids" value="0"><span>Never</span></label></div></fieldset>
       <div class="twin"><fieldset><legend>Time</legend><div class="opts"><label><input type="radio" name="time" value="live" checked><span>Live</span></label><label><input type="radio" name="time" value="night"><span>Night</span></label><label><input type="radio" name="time" value="day"><span>Day</span></label></div></fieldset>
       <fieldset class="live"><legend>Weather</legend><div class="opts"><label><input type="checkbox" data-live="weather"><span>Live</span></label></div></fieldset></div>
-      <fieldset><legend>War</legend><div class="opts"><label><input type="radio" name="era" value="1"><span>World War II</span></label><label><input type="radio" name="era" value="0"><span>Waterloo</span></label></div></fieldset>
+      <fieldset><legend>War</legend><div class="opts"><label><input type="radio" name="era" value="1815"><span>Waterloo</span></label><label><input type="radio" name="era" value="1297"><span>Scotland</span></label><label><input type="radio" name="era" value="1944"><span>World War II</span></label></div></fieldset>
     </form>
     <p id="status"></p>
     <div class="btns">

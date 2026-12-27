@@ -4,6 +4,7 @@ import { P, N, B, R, Q, K } from './engine.js';
 import { joint, unjoint } from './pieces.js';
 import { RESTS } from './norse-acts.js';
 import { ORC_RESTS } from './orcs-acts.js';
+import { SCOT_RESTS } from './scots-acts.js';
 
 const sin = Math.sin, abs = Math.abs, max = Math.max, min = Math.min, hump = (t, a, b) => t <= a || t >= b ? 0 : sin((t - a) / (b - a) * Math.PI);
 const hold = (t, a, b, k = .12) => max(0, min(1, (t - a) / k, (b - t) / k)), soft = x => x * x * (3 - 2 * x);
@@ -72,7 +73,7 @@ export class Rest {
   constructor(o) { this.o = o; this.on = new Map(); this.wait = 1.5; this.drillIn = 14; }
   has(m) { return this.on.has(m); }
   begin(m, i, delay = 0) {
-    if (this.on.has(m) || m.userData.limbs) return; const id = this.o.theme(), list = (id === 'norse' ? RESTS : id === 'orcs' ? ORC_RESTS : ACTS[id])[abs(m.userData.p)]; let n = i ?? Math.floor(Math.random() * list.length); if (n === m.userData.lastAct && i === undefined) n = (n + 1) % list.length;
+    if (this.on.has(m) || m.userData.limbs) return; const id = this.o.theme(), list = (id === 'norse' ? RESTS : id === 'orcs' ? ORC_RESTS : id === 'scots' ? SCOT_RESTS : ACTS[id])[abs(m.userData.p)]; let n = i ?? Math.floor(Math.random() * list.length); if (n === m.userData.lastAct && i === undefined) n = (n + 1) % list.length;
     m.userData.lastAct = n; const said = {}, side = Math.sign(m.userData.p), { world, S } = this.o, up = (h, f = 0) => new THREE.Vector3(0, h * S, f * S).applyAxisAngle(THREE.Object3D.DEFAULT_UP, m.rotation.y).add(m.position), snow = id === 'xmas';
     this.on.set(m, { t: -delay, len: list[n][0], fn: list[n][1], x: {
       side, now: k => said[k] ? false : said[k] = true, every: (k, s) => { const q = performance.now(); if (q - (said[k] || 0) < s * 1000) return false; said[k] = q; return true; },

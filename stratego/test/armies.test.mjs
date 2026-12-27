@@ -7,7 +7,7 @@ test('seven armies, each with everything the game asks of one', () => {
 test('only two different armies can meet; anything else is the Allies against the Germans', () => { assert.deepEqual(PAIR, ['us', 'ge']); assert.deepEqual(pairOf(['jp', 'ar']), ['jp', 'ar']); for (const bad of [null, 'jp', ['jp'], ['jp', 'jp'], ['jp', 'xx'], ['constructor', 'jp'], {}]) assert.deepEqual(pairOf(bad), ['us', 'ge']); });
 test('whose captain it is, in good English', () => { assert.equal(possessive('The Allies'), 'The Allies’'); assert.equal(possessive('The Japanese'), 'The Japanese'); assert.equal(possessive('The Turks'), 'The Turks’'); });
 test('every army has two songs or more, and tune and chords are equally long', () => {
-  for (const k of KEYS) assert.ok(SONGS.filter(s => s.army === k).length >= 2, k);
+  for (const k of [...KEYS, 'sc', 'en']) assert.ok(SONGS.filter(s => s.army === k).length >= 2, k);
   for (const s of SONGS) { const n = s.notes.split(' '); assert.equal(n.length % 2, 0, s.name); let u = 0; for (let i = 0; i < n.length; i += 2) { assert.match(n[i], /^(r|[A-G]#?[2-6])$/, s.name); assert.ok(+n[i + 1] > 0, s.name); u += +n[i + 1]; } const c = s.chords.split(' ').length * s.span + s.pick; assert.ok(Math.abs(u - c) < s.span + .01, `${s.name}: ${u} beats, chords for ${c}`); if (!['us', 'ge'].includes(s.army)) assert.equal(u, c, s.name); }
 });
 test('every song can be turned into a score', () => { for (const s of SONGS) { const q = score(s, {}, {}, {}); assert.ok(q.sec > 14 && q.sec < 60, `${s.name} ${q.sec}`); assert.ok(q.list.every(([t, f], i) => t >= 0 && typeof f === 'function' && (!i || t >= q.list[i - 1][0])), s.name); } });

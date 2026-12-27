@@ -1,13 +1,14 @@
 // The three special weapons as you see them: the sweep of the radar, the missile and the smoke. What they do is in engine.js.
 // At Waterloo they are a spyglass and one of Congreve's rockets, which the British really fired there.
 import * as THREE from 'three';
-import { WW2 } from './era.js';
+import { WW2, CLANS } from './era.js';
+import { WEAPON97, ICON97, shot97, hawk, art97 } from './specials97.js';
 import { blast } from './boom.js';
 import { wreck } from './battle44.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-export const WEAPON = WW2 ? { radar: 'Radar', missile: 'Tomahawk', smoke: 'Smoke' } : { radar: 'Spyglass', missile: 'Rocket', smoke: 'Smoke' };
-export const ICON = {
+export const WEAPON = CLANS ? WEAPON97 : WW2 ? { radar: 'Radar', missile: 'Tomahawk', smoke: 'Smoke' } : { radar: 'Spyglass', missile: 'Rocket', smoke: 'Smoke' };
+export const ICON = CLANS ? ICON97 : {
   radar: WW2 ? '<path d="M12 12 18.4 5.6M12 3a9 9 0 1 0 9 9M12 7.5a4.5 4.5 0 1 0 4.5 4.5"/><circle cx="12" cy="12" r="1"/>' : '<path d="m3.5 15.5 3 4 5-3.4-3.2-4.3zM8.3 11.8l3.2 4.3 5-3.5-2.8-3.7zM13.7 8.9l2.8 3.7 4.2-3-2.2-3z"/>',
   missile: WW2 ? '<path d="M20.5 3.5c-3.5 0-6 1.2-8 3.2L6 13.2l4.8 4.8 6.5-6.5c2-2 3.2-4.5 3.2-8zM8.5 10.7 4.5 11l-1.5 3 3 -.8M13.3 15.5 13 19.5l-3 1.5.8-3M6.5 17.5l-2.5 2.5"/>' : '<path d="M20.5 3.5c-3 0-4.7.8-6 2.1l-3 3 3.9 3.9 3-3c1.3-1.3 2.1-3 2.1-6zM13.4 10.6 3.5 20.5M7.5 12.5l-2.5.5M11.5 16.5l-.5 2.5"/>',
   smoke: '<path d="M7 18.5a4 4 0 0 1-.6-7.950A5.5 5.5 0 0 1 17 9.3a4.6 4.6 0 0 1 .5 9.2zM8.5 15c1.5-1.3 3-1.3 4 0s2.3 1.2 3.5 0"/>',
@@ -25,11 +26,11 @@ const SCAN = { transparent: true, depthWrite: false,
 // The beam goes once over the whole field and stays on the one it was looking for.
 export async function scan({ stage, world, sound }, p, side) {
   if (stage.calm) return stage.wait(.3); sound.play('radar'); const a = Math.atan2(p.x, -side * (p.z - side * 5.3)), m = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 10.8, 90, 90).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ ...SCAN, uniforms: { u: { value: 0 }, glass: { value: WW2 ? 0 : 1 }, side: { value: side }, goal: { value: new THREE.Vector2(p.x, p.z) }, hit: { value: (a + 1.5) / 3 * .62 } } }));
-  m.position.y = .035; m.renderOrder = 4; world.scene.add(m); await stage.tween(2, t => { m.material.uniforms.u.value = t; }, t => t); world.scene.remove(m); m.geometry.dispose(); m.material.dispose();
+  m.position.y = .035; m.renderOrder = 4; world.scene.add(m); if (CLANS) hawk({ stage, world, sound }, p, side); await stage.tween(2, t => { m.material.uniforms.u.value = t; }, t => t); world.scene.remove(m); m.geometry.dispose(); m.material.dispose();
 }
 
 let made; function body() { // nose to +z
-  if (made) return made.clone(); const g = new THREE.Group(), mat = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: .5, metalness: .25, ...o }), add = (geo, m, ...p) => { const q = new THREE.Mesh(geo, m); q.position.set(...p); q.castShadow = true; g.add(q); return q; }, tube = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 18).rotateX(Math.PI / 2);
+  if (CLANS) return shot97(); if (made) return made.clone(); const g = new THREE.Group(), mat = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: .5, metalness: .25, ...o }), add = (geo, m, ...p) => { const q = new THREE.Mesh(geo, m); q.position.set(...p); q.castShadow = true; g.add(q); return q; }, tube = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 18).rotateX(Math.PI / 2);
   if (WW2) { const w = mat('#dfe3e4'), d = mat('#3d4348'); add(tube(.085, .085, .92), w, 0, 0, 0); add(new THREE.SphereGeometry(.085, 18, 12).scale(1, 1, 1.9), w, 0, 0, .46); add(tube(.088, .088, .05), mat('#b3262a'), 0, 0, .3); add(new THREE.BoxGeometry(.82, .014, .13), d, 0, 0, -.02); for (const r of [0, 1]) add(new THREE.BoxGeometry(.4, .014, .12), d, 0, 0, -.42).rotation.z = r * Math.PI / 2 + Math.PI / 4; add(tube(.06, .075, .07), mat('#15181a'), 0, 0, -.49); }
   else { const iron = mat('#4a4642', { metalness: .6 }), wood = mat('#a77a45', { metalness: 0, roughness: .9 }); add(tube(.075, .075, .46), iron, 0, 0, .3); add(new THREE.ConeGeometry(.075, .2, 18).rotateX(Math.PI / 2), iron, 0, 0, .63); add(new THREE.BoxGeometry(.028, .028, 1.5), wood, 0, -.085, -.35); }
   return (made = g).clone();
@@ -39,8 +40,8 @@ export async function strike({ stage, world, sound }, m, side, kind) {
   const c = { stage, world, sound }, p = m.position.clone(); if (stage.calm) { m.visible = false; return stage.wait(.3); }
   const r = body(), a = V(p.x * .45 + (p.x > 0 ? -1.6 : 1.6), 1.3, side * 9.6), b = V(p.x * .8, WW2 ? 4.4 : 5, p.z + side * 2.6), z = p.clone().setY(.25), path = new THREE.CatmullRomCurve3([a, a.clone().lerp(b, .5).setY(WW2 ? 2.4 : 3.4), b, z]), T = 1.65; world.scene.add(r); sound.play('missile'); let last = 0;
   await stage.tween(T, t => {
-    const u = Math.min(1, t * .8 + t * t * .2); path.getPoint(u, r.position); r.lookAt(path.getPoint(Math.min(1, u + .01)).addScaledVector(path.getTangent(u), .2)); if (!WW2) r.rotateZ(t * 26);
-    const tail = r.position.clone().addScaledVector(path.getTangent(u), -.62); if (t - last > .011) { last = t; world.puff(tail, { size: .2 + Math.random() * .1, alpha: .7, rise: .12, life: 1.5, color: '#dcd8d0', wide: .03 }); world.puff(tail, { size: .15, alpha: .9, rise: 0, life: .16, color: '#ffb04a', wide: .01 }); world.burst(tail, ['#fff2c0', '#ffb347', '#ff7a2a'], 2, .22, 1); }
+    const u = Math.min(1, t * .8 + t * t * .2); path.getPoint(u, r.position); r.lookAt(path.getPoint(Math.min(1, u + .01)).addScaledVector(path.getTangent(u), .2)); if (CLANS) r.rotateX(t * 17); else if (!WW2) r.rotateZ(t * 26);
+    const tail = r.position.clone().addScaledVector(path.getTangent(u), -.62); if (t - last > .011) { last = t; world.puff(tail, { size: .2 + Math.random() * .1, alpha: .7, rise: .12, life: 1.5, color: '#dcd8d0', wide: .03 }); world.puff(tail, { size: .15, alpha: .9, rise: 0, life: .16, color: '#ffb04a', wide: .01 }); world.burst(tail, ['#fff2c0', '#ffb347', '#ff7a2a'], 2, .22, 1); if (CLANS) for (let i = 0; i < 3; i++) world.puff(r.position.clone().addScaledVector(path.getTangent(u), -.12 * i - .1), { size: .3 - i * .05, alpha: .85, rise: .1, life: .22 + i * .08, color: ['#ffd36a', '#ff8a2a', '#e2511a'][i], wide: .02 }); }
   }, t => t);
   world.scene.remove(r); stage.jolt = Math.max(stage.jolt, 2); if (WW2) { blast(c, p, .75, { quiet: true }); await wreck({ ...c, m, away: V(0, 0, -side), kind }); } else { blast(c, p, .95); m.visible = false; await stage.wait(.8); }
   for (let i = 0; i < 14; i++) world.puff(p.clone().add(V((i % 4 - 1.5) * .14, .1 + i * .07, (i % 3 - 1) * .14)), { size: .55, alpha: .6, rise: .7, life: 3.2, color: i % 2 ? '#4b433d' : '#5e554d', wide: .1 });
@@ -82,8 +83,9 @@ function weatherArt(kind) {
   return c.toDataURL('image/jpeg', .9);
 }
 export function weaponArt() {
-  const S = 256, gl = document.createElement('canvas'), r = new THREE.WebGLRenderer({ canvas: gl, alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(S, S, false); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.15;
+  const done = {}, S = 256, gl = document.createElement('canvas'), r = new THREE.WebGLRenderer({ canvas: gl, alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(S, S, false); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.15;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 20), key = new THREE.DirectionalLight('#fff3e0', 3.6), rim = new THREE.DirectionalLight('#ffb070', 2.6), cool = new THREE.DirectionalLight('#9fc4ff', 1.6); key.position.set(-1.5, 4, 4); rim.position.set(-3, -2, -1); cool.position.set(4, 1, -2); scene.add(key, rim, cool, new THREE.HemisphereLight('#eef4ff', '#6b5a4a', 1.5));
+  if (CLANS) { art97({ S, gl, r, scene, cam, puffs, out: (k, v) => { done[k] = v; } }); for (const k of ['mist', 'mud']) done[k] = weatherArt(k); r.dispose(); r.forceContextLoss(); return done; }
   const mat = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: .45, metalness: .2, ...o }), out = {}, part = (G, geo, m, y, x = 0, z = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); G.add(q); return q; };
   const paint = (name, obj, dist, back, front) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = S; if (obj) { cam.position.set(0, 0, dist); cam.lookAt(0, 0, 0); scene.add(obj); r.render(scene, cam); scene.remove(obj); } back?.(g); if (obj) { g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 10; g.shadowOffsetY = 5; g.drawImage(gl, 0, 0); g.restore(); } front?.(g); out[name] = c.toDataURL('image/png'); };
   // the missile, on its way up to the right with a tail of fire

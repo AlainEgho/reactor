@@ -7,9 +7,11 @@ import { noise } from './world.js';
 import { POOLS } from './hills.js';
 import { makeField } from './field.js';
 import { SUN, TOD, TOD_GLSL } from './light.js';
-import { LAND, LAKES, RIVERS, RANGES, trace } from './europe.js';
+import * as EUR from './europe.js';
+const { trace } = EUR, { LAND, LAKES, RIVERS, RANGES } = CLANS ? SCO : EUR;
 import { file, row } from './engine.js';
-import { WW2 } from './era.js';
+import { WW2, CLANS } from './era.js';
+import * as SCO from './scotland.js';
 
 export const at = s => new THREE.Vector3(file(s) - 4.5, 0, 4.5 - row(s));
 export const squareAt = (x, z) => { const f = Math.floor(x + 5), r = Math.floor(5 - z); return f >= 0 && f < 10 && r >= 0 && r < 10 ? r * 10 + f : -1; };
@@ -26,15 +28,23 @@ const spot = (p, a, r) => { const x = Math.cos(a) * r; return [p.x + x + p.more 
 const shore = (a, o, more = 0) => { const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return .86 / Math.pow(c ** 5 + s ** 5, 1 / 5) * (.86 + noise(Math.cos(a) * 1.7 + o * 9, Math.sin(a) * 1.7 + o) * .2) * (1 - more * .13 * s ** 14); };
 const edge = a => 1.0 / Math.pow(Math.abs(Math.cos(a)) ** 14 + Math.abs(Math.sin(a)) ** 14, 1 / 14);
 
+// The towns of 1297, each a little walled town with its name; Stirling and its bridge stand out.
+export function towns(g, Y, U, ink, soil) {
+  g.save(); g.textAlign = 'left'; g.textBaseline = 'middle'; for (const [name, x, z, big] of SCO.TOWNS) {
+    const px = Y(x), py = Y(z), s = U * (big ? .13 : .085); g.fillStyle = g.strokeStyle = big && !soil ? 'rgba(150,26,30,.9)' : ink + (soil ? '.6)' : '.85)'); g.lineWidth = U * .012; g.beginPath(); for (const [a, b, w, h] of [[-1, -.2, .5, 1], [-.5, .1, 1, .7], [.5, -.2, .5, 1], [-.25, -.7, .5, .9]]) g.rect(px + a * s, py + b * s, w * s, h * s); g.fill(); g.beginPath(); g.moveTo(px, py - s * .7); g.lineTo(px, py - s * 1.5); g.stroke(); g.beginPath(); g.moveTo(px, py - s * 1.5); g.lineTo(px + s * .7, py - s * 1.25); g.lineTo(px, py - s); g.fill();
+    g.font = `${U * (big ? .23 : .15)}px "Uncial Antiqua", serif`; const side = x > 1.9 ? 1 : big ? -1 : 1; g.textAlign = side > 0 ? 'left' : 'right'; g.fillText(name, px + side * s * 1.4, py + s * .3);
+  } g.restore();
+}
 function mapSheet() {
   const S = 2560, U = S / 10.24, o = (S - 10 * U) / 2, X = f => o + f * U; return canvasTexture(S, g => {
     g.fillStyle = '#d6c090'; g.fillRect(0, 0, S, S); const ink = 'rgba(58,36,18,'; g.lineCap = g.lineJoin = 'round';
     for (let i = 0; i < 320; i++) { const x = rand(0, S), y = rand(0, S), r = rand(20, 210), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${rand() < .5 ? '110,76,34' : '238,222,180'},.09)`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
-    // Europe, as the engravers drew it: a wash for the sea, a line for the coast with ripples running out from it, and the mountains in short strokes
+    // Europe (or Scotland), as the engravers drew it: a wash for the sea, a line for the coast with ripples running out from it, and the mountains in short strokes
     const Y = v => S / 2 + v * U; g.fillStyle = 'rgba(70,104,118,.40)'; g.fillRect(0, 0, S, S); trace(g, LAND, Y); g.fillStyle = '#dcc694'; g.fill(); trace(g, LAKES, Y); g.fillStyle = 'rgba(70,104,118,.40)'; g.fill();
     g.save(); g.beginPath(); g.rect(0, 0, S, S); for (const r of LAND) { r.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](Y(x), Y(z))); g.closePath(); } g.clip('evenodd'); for (const [w, a] of [[70, .10], [46, .13], [24, .17]]) { g.strokeStyle = `rgba(40,70,84,${a})`; g.lineWidth = w; trace(g, LAND, Y); g.stroke(); } g.restore();
     g.strokeStyle = 'rgba(52,86,102,.62)'; g.lineWidth = 6; trace(g, RIVERS, Y, false); g.stroke(); g.strokeStyle = ink + '.8)'; g.lineWidth = 5; trace(g, [...LAND, ...LAKES], Y); g.stroke();
     for (const r of RANGES) for (let i = 0; i < r.length - 1; i++) { const [a, b] = [r[i], r[i + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 26); for (let k = 0; k < n; k++) { const u = k / n, x = Y(a[0] + (b[0] - a[0]) * u) + rand(-14, 14), y = Y(a[1] + (b[1] - a[1]) * u) + rand(-14, 14), l = rand(12, 30), s = k % 2 ? 1 : -1; g.strokeStyle = ink + rand(.3, .55) + ')'; g.lineWidth = rand(2, 4); g.beginPath(); g.moveTo(x, y); g.lineTo(x + s * l * .8, y + l); g.stroke(); } }
+    if (CLANS) towns(g, Y, U, ink);
     // the squares: a brown wash over every other one, and each army's ground tinted with its colour
     for (let r = 0; r < 10; r++) for (let f = 0; f < 10; f++) { const x = X(f), y = o + (9 - r) * U; g.fillStyle = (r + f) % 2 === 0 ? 'rgba(74,44,20,.56)' : 'rgba(242,226,184,.20)'; g.fillRect(x, y, U, U); if (r < 4 || r > 5) { g.fillStyle = r < 4 ? 'rgba(40,82,180,.13)' : 'rgba(176,36,40,.13)'; g.fillRect(x, y, U, U); } }
     g.strokeStyle = ink + '.66)'; g.lineWidth = 4; for (let i = 0; i <= 10; i++) { g.beginPath(); g.moveTo(X(i), o); g.lineTo(X(i), S - o); g.moveTo(o, X(i)); g.lineTo(S - o, X(i)); g.stroke(); }

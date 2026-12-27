@@ -36,10 +36,11 @@ const SHEET = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0);
 export class Ruins {
   // tell(side, stage): something has just been hit
   constructor({ stage, world, sound, air, front, posts, teams, tell }) {
-    Object.assign(this, { stage, world, sound, air, front, posts, tell, list: [], done: { 1: 0, [-1]: 0 }, turn: 0, wait: 0 }); detail(.62); this.made = {}; for (const s of [1, -1]) this.made[s] = { gun: gunRuin(teams[s]), tower: towerRuin(teams[s]) }; detail(1);
+    Object.assign(this, { stage, world, sound, air, front, posts, tell, list: [], done: { 1: 0, [-1]: 0 }, turn: 0, wait: 0 }); detail(.62); this.made = {}; for (const s of [1, -1]) this.made[s] = this.wrecks(teams[s]); detail(1);
     // Drawn once out of sight, so that the first hit does not make the game stumble.
     const g = new THREE.Group(), f = new THREE.Mesh(SHEET, FLAME()); g.position.y = -30; g.add(f); for (const s of [1, -1]) g.add(this.made[s].gun, this.made[s].tower); g.traverse(m => { m.frustumCulled = false; }); world.scene.add(g); let n = 0; const seen = () => { if (++n < 4) return; stage.onFrame.splice(stage.onFrame.indexOf(seen), 1); world.scene.remove(g); }; stage.onFrame.push(seen);
   }
+  wrecks(c) { return { gun: gunRuin(c), tower: towerRuin(c) }; }
   guns(side) { return this.front.guns.filter(g => g.side === side); }
   // A new game, or the start screen: everything stands again.
   clear() { this.turn++; for (const r of this.list) { this.world.scene.remove(r.m, r.soot); r.soot.geometry.dispose(); } this.list = []; this.done = { 1: 0, [-1]: 0 }; this.wait = 0; this.front.repair(); this.posts.repair(); this.air.call(); }

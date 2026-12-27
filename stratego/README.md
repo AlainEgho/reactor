@@ -9,7 +9,9 @@ Two hidden armies meet in Normandy in 1944, at sunrise: the Allies and the Germa
 - Place all forty pieces yourself: pick a kind in the tray and tap squares, or drag it onto the field. **Fill** places whoever is left, **Last army** brings back the line-up from your previous game, and dragging a piece back to the tray takes it off again.
 - On a phone the armies' name tags with the piece counts are left out, the special weapons are small, and Hint, Turn, Ranks, View, Sound, Music and Menu wait behind one **Settings** button.
 - The loader (`src/loader/`) comes first in the page, with its own picture for each war, so it shows before the fonts and the game have arrived.
-- **War**, at the top of the start screen (and under **View**), chooses World War II or Waterloo. The page comes back with the other war and every other choice as it was; it is remembered.
+- **War**, at the top of the start screen (and under **View**), chooses Waterloo (1815), Scotland (1297) or World War II (1944).
+- **Scotland** is Stirling Bridge: William Wallace, Andrew Moray and their clansmen against Edward Longshanks, the Earl of Surrey and theirs. Trebuchets and great crossbows stand beside the board, runners blow horns from log towers, arrows and burning stones fly over, a column crosses the bridge under the castle, and the ground shows Scotland with its towns. The mine is a fire trap of pitch barrels and stakes. It is the Scotland of history, not of any film.
+- The page comes back with the other war and every other choice as it was; it is remembered.
 - **View** holds how the field looks, and is remembered: the ground (the general's map table to begin with, or a flat battlefield with faintly scratched squares, or the same field as hilly terrain with height lines; the hills change nothing in the rules), the blue and red stands and dots (none, or shown), who the pieces look at (you or the enemy), whether the camera goes in close for fights, whether there are planes and guns, and which armies you see: 1944, or Waterloo. Changing the armies keeps your game.
 - Every fight is played out on the board, seen from above. Choose **Close up** under View to have the camera go in for it; a tap speeds it up.
 - The war goes on around the board. Two howitzers and a cannon on each side, with their crews, load and fire; when a piece is beaten, the guns of the winners answer. Transports drop soldiers, crates and now and then a jeep by parachute; bombers and dive bombers come over in between. It is only for show: everything comes down beside the squares or in a pond, and no piece is ever lost to it.
@@ -49,17 +51,17 @@ Forty pieces a side on a ten by ten field with two ponds. The start screen has a
 
 The start screen offers two sets of rules: **Classic**, as above, and **Special weapons**. With special weapons each side has three, for one use each, and using one takes the turn.
 
-| 1944 | Waterloo | What it does | Where |
-|---|---|---|---|
-| Radar | Spyglass | reveals who one enemy is, for the rest of the game; of a mine or the flag it says only that it does not move | any hidden enemy |
-| Tomahawk | Rocket | destroys it | a tank or jeep (colonel or major) that is already known |
-| Smoke | Smoke | hides one of your men again, and lets him change places unseen with a hidden neighbour | a man of yours the enemy knows; an eye marks them |
+| 1944 | Waterloo | Scotland | What it does | Where |
+|---|---|---|---|---|
+| Radar | Spyglass | Falcon | reveals who one enemy is, for the rest of the game; of a mine or the flag it says only that it does not move | any hidden enemy |
+| Tomahawk | Rocket | Trebuchet | destroys it | a colonel or major (tank or jeep in 1944, horseman or champion in 1297) that is already known |
+| Smoke | Smoke | Smoke | hides one of your men again, and lets him change places unseen with a hidden neighbour | a man of yours the enemy knows; an eye marks them |
 
 In this game live weather and the watchtowers count too, as long as they are switched on:
 
 - **Mist:** nobody sees who moves. No boot is left behind, and a scout can run without giving himself away.
 - **Mud**, after heavy rain: a tank or jeep that has just moved rests for a turn, and scouts get no further than three squares.
-- **Lasers and searchlights** (1944): whoever moves while an enemy light is on him is recognised for the enemy's next turn. After it he is under his cloak again, unless he ran or fought.
+- **Lasers and searchlights** (1944; in 1297 polished shields and fires): whoever moves while an enemy light is on him is recognised for the enemy's next turn. After it he is under his cloak again, unless he ran or fought.
 
 The computer plays only from what its side can see. It never looks under your cloaks.
 
@@ -71,6 +73,6 @@ npm run build   # writes index.html
 npm test        # rules and computer player
 ```
 
-`src/engine.js` holds the rules, `ai.js` the computer player, `figures.js` the pieces, `battle.js` the fights, `world.js` the battlefield, `board.js` the table and ponds, `field.js` the open ground, `main.js` the game itself. `figures44.js`, `battle44.js` and `world44.js` hold what is different in 1944, `air.js` the aeroplanes, `drop.js` the parachutes, `front.js` the guns and their crews, `boom.js` the explosions, `songs.js` the songs, `europe.js` the map, `hills.js` the hills, `weather.js` and `light.js` the weather and the hour, `outpost.js` the watchtowers, `specials.js` the special weapons, and `era.js` says which war it is.
+`src/engine.js` holds the rules, `ai.js` the computer player, `figures.js` the pieces, `battle.js` the fights, `world.js` the battlefield, `board.js` the table and ponds, `field.js` the open ground, `main.js` the game itself. For 1297 look in the files that end in `97` (`figures97.js`, `battle97.js`, `world97.js`, `sides97.js` and so on), `scotland.js` (the map) and `../scots/`, which the chess game uses too. `figures44.js`, `battle44.js` and `world44.js` hold what is different in 1944, `air.js` the aeroplanes, `drop.js` the parachutes, `front.js` the guns and their crews, `boom.js` the explosions, `songs.js` the songs, `europe.js` the map, `hills.js` the hills, `weather.js` and `light.js` the weather and the hour, `outpost.js` the watchtowers, `specials.js` the special weapons, and `era.js` says which war it is.
 
 The map is made with [Natural Earth](https://www.naturalearthdata.com), which is in the public domain. Made with [three.js](https://threejs.org). Licences are in `THIRD-PARTY-LICENSES.txt`.

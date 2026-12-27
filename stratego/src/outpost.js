@@ -7,7 +7,8 @@ import { TEAM, flag } from './figures.js';
 import { crew } from './figures44.js';
 import { cast } from './front.js';
 
-const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), any = (a, b) => a + Math.random() * (b - a), soft = t => t * t * (3 - 2 * t), clamp = THREE.MathUtils.clamp, WHITE = new THREE.Color('#fff3d2'), RED = new THREE.Color('#ff4a30'), DECK = .82, LAMP = V(0, 1.36, .3), SIZE = .95, SHOUT = 4.6;
+const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), any = (a, b) => a + Math.random() * (b - a), soft = t => t * t * (3 - 2 * t), clamp = THREE.MathUtils.clamp, WHITE = new THREE.Color('#fff3d2'), RED = new THREE.Color('#ff4a30'), LAMP = V(0, 1.36, .3), SIZE = .95, SHOUT = 4.6;
+export const DECK = .82;
 
 function tower(c) { // four legs, a deck with a parapet of sandbags, a ladder, and the horns of the siren
   const k = new Kit(), wood = '#8a6844', old = '#6d5136'; k.coarse = .3;
@@ -38,12 +39,16 @@ export class Outposts {
   constructor({ stage, world, sound, height, prey, shout }) {
     Object.assign(this, { stage, world, sound, height, prey, shout, towers: [], teams: {}, power: 0 }); detail(.62);
     for (const side of [1, -1]) {
-      const T = TEAM[side], base = tower(T), head = lamp(T), man = cast(crew(T, false), ['armL', 'staff']), beam = shaft(), spot = new THREE.SpotLight('#fff3d2', 0, 0, .12, .45, 0); spot.castShadow = false; const ray = laser(); world.scene.add(beam, spot, spot.target, ray.g);
-      const own = [-1, 1].map(x => { const g = new THREE.Group(), b = new THREE.Mesh(base.geometry, base.material), l = new THREE.Mesh(head.geometry, head.material), m = man(), yaw = Math.atan2(-x * 5, -side * 9); b.castShadow = b.receiveShadow = true; b.rotation.y = side > 0 ? PI : 0; l.position.copy(LAMP); l.rotation.order = 'YXZ'; m.scale.setScalar(.8); g.add(b, l, m); g.position.set(x * 6.35, 0, side * 4.65); world.scene.add(g); const w = { g, l, m, side, yaw, rest: yaw, pitch: .2, o: x * 2 + side }; this.towers.push(w); return w; });
+      const T = TEAM[side], base = this.tower(T), head = this.lamp(T), man = cast(this.guard(T), ['armL', 'staff']), beam = shaft(), spot = new THREE.SpotLight('#fff3d2', 0, 0, .12, .45, 0); spot.castShadow = false; const ray = laser(); world.scene.add(beam, spot, spot.target, ray.g);
+      const own = [-1, 1].map(x => { const g = new THREE.Group(), b = base.clone(), l = new THREE.Mesh(head.geometry, head.material), m = man(), yaw = Math.atan2(-x * 5, -side * 9); b.castShadow = b.receiveShadow = true; b.rotation.y = side > 0 ? PI : 0; l.position.copy(LAMP); l.rotation.order = 'YXZ'; m.scale.setScalar(.8); g.add(b, l, m); g.position.set(x * 6.35, 0, side * 4.65); world.scene.add(g); const w = { g, l, m, side, yaw, rest: yaw, pitch: .2, o: x * 2 + side }; this.towers.push(w); return w; });
       this.teams[side] = { side, own, up: own[side > 0 ? 1 : 0], beam, spot, ray, k: 0, p: V(0, 0, -side * 3), a: V(0, 0, -side * 3), b: V(0, 0, -side * 3), t: 1, T: 1, stay: any(0, 1.5), shift: any(14, 22), alarm: 0, mark: null, tint: WHITE.clone() };
     }
     detail(1); this.seat(); this.update(0, {});
   }
+  tower(c) { return tower(c); }
+  lamp(c) { return lamp(c); }
+  guard(c) { return crew(c, false); }
+  arms(cry, s) { return cry ? [-2.6 + s * .35, -2.6 - s * .35] : [-.9, -.5]; } // left and right, when he shouts and when he does not
   // Close to the squares on the open ground; a step back when there is a table in the way.
   // On an upright screen they stand behind their own army, where they can be seen.
   seat(table, tall) { for (const w of this.towers) { w.g.position.x = Math.sign(w.g.position.x) * (tall ? 4.45 : table ? 7 : 6.35); w.g.position.z = w.side * (tall ? 8.1 : 4.65); w.g.position.y = this.height(w.g.position.x, w.g.position.z); } }
@@ -71,7 +76,7 @@ export class Outposts {
         R.rays.forEach((r, i) => { const e = (i ? 1 : -1) * SIZE; r.position.copy(head); r.lookAt(to.x + d.z / f * e, .02, to.z - d.x / f * e); r.scale.set(n, n, Math.hypot(len, SIZE)); });
       }
       for (const o of q.own) { const on = o === w && go, y = on ? o.want : o.rest + Math.sin(now * .3 + o.o) * .5, turn = Math.atan2(Math.sin(y - o.yaw), Math.cos(y - o.yaw)), cry = loud && o === w; o.yaw += turn * (1 - Math.exp(-dt * 9)); o.pitch += ((on ? o.tilt : .1) - o.pitch) * (1 - Math.exp(-dt * 9)); o.l.rotation.set(o.pitch, o.yaw, 0);
-        const L = o.m.userData.limbs, s = Math.sin(now * 13), e = 1 - Math.exp(-dt * 10); o.m.position.set(-Math.sin(o.yaw) * .1, DECK + .03 + (cry ? Math.abs(s) * .07 : 0), -Math.cos(o.yaw) * .1); o.m.rotation.y = o.yaw + (cry ? s * .12 : 0); L.armL.rotation.x += ((cry ? -2.6 + s * .35 : -.9) - L.armL.rotation.x) * e; L.staff.rotation.x += ((cry ? -2.6 - s * .35 : -.5) - L.staff.rotation.x) * e; }
+        const L = o.m.userData.limbs, s = Math.sin(now * 13), e = 1 - Math.exp(-dt * 10), [al, ar] = this.arms(cry, s); o.m.position.set(-Math.sin(o.yaw) * .1, DECK + .03 + (cry ? Math.abs(s) * .07 : 0), -Math.cos(o.yaw) * .1); o.m.rotation.y = o.yaw + (cry ? s * .12 : 0); L.armL.rotation.x += (al - L.armL.rotation.x) * e; L.staff.rotation.x += (ar - L.staff.rotation.x) * e; }
     }
   }
 }

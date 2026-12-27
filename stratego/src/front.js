@@ -41,16 +41,20 @@ function nest(c, big) { // sandbags in front, ammunition at hand, a pennant to s
   for (let i = 0; i < 6; i++) k.cyl('metal', '#c8963c', [.62 + (i * 7 % 5) * .1, .045, -.55 - (i * 3 % 5) * .13], .045, .045, .2, { r: [PI / 2, 0, i * 1.3], seg: 9 }); k.cyl('cloth', '#5b3d26', [1.12, .55, .42], .016, .022, 1.1, { seg: 6 }); flag(k, [1.135, .86, .42], .34, .2, () => c.facing, 10, 6); return repaint(k, ['metal', 'glaze'], 'cloth').mesh(false);
 }
 
+// Where the camera sees them from either side of the board; the two at the back are for tall screens.
+export const PLACES = [[-7.25, 2.25, 1, 1], [7.25, -2.25, -1, 1], [7.25, 2.7, 1, 0], [-7.25, -2.7, -1, 0], [-2.6, 7.9, 1, 1], [2.6, -7.9, -1, 1]]; // x, z, side, big
 export class Front {
   constructor({ stage, world, sound, table, height, hit, air }) {
-    Object.assign(this, { stage, world, sound, table, height, hit, air, guns: [], shells: [], cases: [], wait: 3, last: 1, count: 0, answer: 0 }); const c = this.c = { stage, world, sound }, made = {}; detail(.62);
-    // Where the camera sees them from either side of the board; the two at the back are for tall screens.
-    for (const [x, z, side, big] of [[-7.25, 2.25, 1, 1], [7.25, -2.25, -1, 1], [7.25, 2.7, 1, 0], [-7.25, -2.7, -1, 0], [-2.6, 7.9, 1, 1], [2.6, -7.9, -1, 1]]) {
+    Object.assign(this, { stage, world, sound, table, height, hit, air, guns: [], shells: [], cases: [], wait: 3, last: 1, count: 0, answer: 0, c: { stage, world, sound } }); detail(.62); this.raise(world);
+    for (const g of this.guns) g.wide = [g.root.position.x, g.root.position.z]; detail(1); this.seat();
+  }
+  raise(world) {
+    const made = {};
+    for (const [x, z, side, big] of PLACES) {
       const T = TEAM[side], id = `${side}${big}`, q = made[id] ||= (() => { const o = ordnance(T, big), b = o.k.build(''), p = o.k.part('gun'), men = [cast(crew(T, true), ['armL', 'staff', 'legL', 'legR']), cast(crew(T, false), ['armL', 'staff'])], s = new Kit(); round(s, 0, -.2, 0, big); return { ...o, b, p, men, nest: nest(T, big), shot: repaint(s, ['metal'], 'glaze').build(), cased: (() => { const e = new Kit(); round(e, 0, -.1, 0, big, true); return e.build(); })() }; })();
       const root = new THREE.Group(), g = new THREE.Group(), base = side > 0 ? PI : 0, body = new THREE.Mesh(q.b.geometry, q.b.materials), tube = new THREE.Mesh(q.p.geometry, q.p.materials), pit = new THREE.Mesh(q.nest.geometry, q.nest.material), load = q.men[0](), pull = q.men[1](), shot = new THREE.Mesh(q.shot.geometry, q.shot.materials); tube.position.set(...q.home); for (const m of [body, tube]) m.castShadow = m.receiveShadow = true; pit.receiveShadow = true;
       pit.rotation.y = g.rotation.y = base; load.scale.setScalar(.88); pull.scale.setScalar(.88); shot.rotation.x = PI / 2 - .2; g.add(body, tube, load, pull, shot); root.position.set(x, 0, z); root.add(pit, g); world.scene.add(root); const gun = { root, g, tube, load, pull, shot, q, side, big: !!big, base, yaw: base, t: -1, kick: 0, o: this.guns.length * 1.7 }; this.guns.push(gun); this.pose(gun, 0);
     }
-    for (const g of this.guns) g.wide = [g.root.position.x, g.root.position.z]; detail(1); this.seat();
   }
   // tall: on an upright screen nothing shows beside the board, so they stand in a row behind their own army.
   seat(tall) { for (const g of this.guns) { const i = this.guns.filter(q => q.side === g.side).indexOf(g), [x, z] = tall ? [[0, 2.3, -2.3][i] * g.side, 8.35 * g.side] : g.wide; g.root.position.set(x, this.height(x, z) - .02, z); } }
@@ -88,12 +92,20 @@ export class Front {
     if (go && (this.wait -= dt) < 0) { this.wait = menu ? any(5, 9) : any(5.5, 10); this.next(); }
     for (const g of this.guns) {
       if (g.dead) continue; if (g.goal) { g.t += dt; const t = g.t; if (t > 0) { g.yaw = g.from + (g.to - g.from) * step(t, .1, 1.5); if (t > 1.05 && !g.rammed) { g.rammed = true; this.sound.play('ram'); } if (t > 2.05 && !g.fired) { g.fired = true; g.g.rotation.y = g.yaw; this.fire(g); } if (t > 3.6) { g.goal = null; g.t = -1; } } } else g.yaw += turn(g.base - g.yaw) * (1 - Math.exp(-dt * .8));
-      g.kick *= Math.exp(-dt * 3.4); const k = g.kick, r = k * (g.big ? .3 : .24), h = g.q.home, d = g.q.d; g.tube.position.set(h[0], h[1] - d.y * r, h[2] - d.z * r); g.g.rotation.set(-.07 * k * k, g.yaw, 0, 'YXZ'); g.g.position.y = .05 * k * k * Math.abs(Math.sin(k * 9)); this.pose(g, Math.max(0, g.goal ? g.t : 0), now);
+      this.stir(g, dt, now);
     }
+    this.fly(dt);
+  }
+  stir(g, dt, now) { // the gun jumps back, the crew goes through its drill
+      g.kick *= Math.exp(-dt * 3.4); const k = g.kick, r = k * (g.big ? .3 : .24), h = g.q.home, d = g.q.d; g.tube.position.set(h[0], h[1] - d.y * r, h[2] - d.z * r); g.g.rotation.set(-.07 * k * k, g.yaw, 0, 'YXZ'); g.g.position.y = .05 * k * k * Math.abs(Math.sin(k * 9)); this.pose(g, Math.max(0, g.goal ? g.t : 0), now);
+  }
+  trail(s, p, u) { this.world.puff(p, { size: .16, alpha: .5, rise: .12, life: .8, color: '#d8cfc2', wide: .02 }); if (!s.big || u < .3) this.world.burst(p, ['#fff2c0', '#ffb347'], 2, .12, 1); }
+  land(s) { this.sound.play('burst', s.size); blast(this.c, s.b, s.size, { quiet: true, shake: .45 }); this.air.scar(s.b, s.size); }
+  fly(dt) {
     for (const s of this.shells) {
       s.t += dt; if (s.t < 0) continue; if (!s.m.visible) { s.m.visible = true; this.sound.play('shell', s.T); } const at = t => s.a.clone().lerp(s.b, t).setY(s.a.y + (s.b.y - s.a.y) * t + s.peak * 4 * t * (1 - t)), u = Math.min(1, s.t / s.T), p = at(u); s.m.position.copy(p); s.m.lookAt(at(u + .02)); s.m.rotateX(PI / 2);
-      s.puff -= dt; if (s.puff < 0) { s.puff = s.big ? .035 : .02; this.world.puff(p, { size: .16, alpha: .5, rise: .12, life: .8, color: '#d8cfc2', wide: .02 }); if (!s.big || u < .3) this.world.burst(p, ['#fff2c0', '#ffb347'], 2, .12, 1); }
-      if (u >= 1) { s.gone = true; this.world.scene.remove(s.m); this.sound.play('burst', s.size); blast(this.c, s.b, s.size, { quiet: true, shake: .45 }); this.air.scar(s.b, s.size); this.hit?.(s.b, s.size * .7); s.then?.(); }
+      s.puff -= dt; if (s.puff < 0) { s.puff = s.big ? .035 : .02; this.trail(s, p, u); }
+      if (u >= 1) { s.gone = true; this.world.scene.remove(s.m); this.land(s); this.hit?.(s.b, s.size * .7); s.then?.(); }
     } this.shells = this.shells.filter(s => !s.gone);
     for (const e of this.cases) { e.t += dt; if (e.hits < 3) { e.v.y -= 7 * dt; e.m.position.addScaledVector(e.v, dt); e.m.rotation.x += dt * 9 * (1 - e.hits * .3); e.m.rotation.z += dt * 5 * (1 - e.hits * .3); const y = this.height(e.m.position.x, e.m.position.z) + .05; if (e.m.position.y < y) { e.m.position.y = y; if (!e.hits++) this.sound.play('brass'); e.v.multiplyScalar(.42).setY(Math.abs(e.v.y) * .8); if (e.hits > 2) e.m.rotation.set(PI / 2, 0, e.m.rotation.z); } } if (e.t > 7) { const k = 1 - (e.t - 7) * 2; e.m.scale.setScalar(Math.max(.001, k)); if (k <= 0) { e.gone = true; this.world.scene.remove(e.m); } } } this.cases = this.cases.filter(e => !e.gone);
   }

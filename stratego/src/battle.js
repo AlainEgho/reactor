@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { SPY, SCOUT, MINER, SERGEANT, LIEUTENANT, COLONEL, MARSHAL, BOMB, FLAG } from './engine.js';
 import { dress, joint, unjoint, model, VEHICLE } from './figures.js';
-import { WW2 } from './era.js';
+import { WW2, CLANS } from './era.js';
+import { pose97, spark97, ACTS97 } from './battle97.js';
 import { fireball } from './boom.js';
 import { drive, shootout, wreck, bow, clearMine, ACTS44 } from './battle44.js';
 
-const TOP = WW2 ? .36 : .82, TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, sin = Math.sin, V = (x, y, z) => new THREE.Vector3(x, y, z), soft = t => t * t * (3 - 2 * t);
+const TOP = WW2 ? .36 : CLANS ? .8 : .82, TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, sin = Math.sin, V = (x, y, z) => new THREE.Vector3(x, y, z), soft = t => t * t * (3 - 2 * t);
 const FIRE = ['#fff2c0', '#ffb347', '#ff7a2a'], SMOKE = '#c9c0b5', STEEL = ['#ffffff', '#ffe9a8', '#ffc45a'], MUD = ['#8a6f4c', '#b39a72', '#5f4a34'];
 const turnTo = (a, b, k) => a + (((b - a + Math.PI) % TAU + TAU) % TAU - Math.PI) * k, yawOf = d => Math.atan2(d.x, d.z), set = (l, x = 0, y = 0, z = 0) => { if (l) l.rotation.set(x, y, z); };
 export const facing = side => side > 0 ? Math.PI : 0;
@@ -40,6 +41,7 @@ export async function unveil({ stage, world, sound, m, side, rank }) {
 const swing = (S, back, down) => lerp(back, down, clamp((S + .5) / 1.5, 0, 1)), strike = f => f < .45 ? -.5 * sin(f / .45 * Math.PI / 2) : f < .6 ? lerp(-.5, 1, (f - .45) / .15) : 1 - (f - .6) / .4;
 // S runs from -.5 (wound up) to 1 (hit). Returns how the body goes with the arm.
 function pose(rank, l, S, side) {
+  if (CLANS) return pose97(rank, l, S, side);
   const up = Math.max(0, -S * 2); switch (rank) {
     case COLONEL: set(l.sabre, swing(S, -.55, 1.75), 0, swing(S, -.2, .5)); set(l.foreL, -1.1 * up); set(l.foreR, -.8 * up); set(l.neck, -.1 * up); return { fwd: S * .1, pitch: -up * .34, y: up * .07 };
     case MARSHAL: if (side > 0) set(l.armL, swing(S, -1.5, .25), swing(S, -.5, .5)); else set(l.armL, swing(S, -2.4, -.7), 0, swing(S, -.2, .4)); set(l.sack, 0, 0, S * .12); return { fwd: S * .13, yaw: S * -.25 };
@@ -55,7 +57,7 @@ const smoke = (world, p, dir, n, size) => { for (let i = 0; i < n; i++) world.pu
 async function duel({ stage, world, sound, a, d, A, D, dir }) {
   const la = joint(a), ld = joint(d), pa = a.position.clone(), pd = d.position.clone(), back = dir.clone().negate(), ya = yawOf(dir), yd = yawOf(back), mid = pa.clone().lerp(pd, .5).setY(.62), gun = r => r === LIEUTENANT || r === SCOUT; let hits = 0, answers = 0;
   const put = (m, p, dr, yaw, { fwd = 0, pitch = 0, roll = 0, y = 0, yaw: w = 0 }) => { m.position.copy(p).addScaledVector(dr, fwd); m.position.y = y; m.rotation.set(pitch, yaw + w, roll); };
-  const spark = (r, own, first) => { const p = mid.clone().addScaledVector(dir, own ? .08 : -.08), way = own ? dir : back; stage.jolt = Math.max(stage.jolt, .25); if (gun(r) && first) { sound.play('shot'); world.burst(p, FIRE, 22, .5, 3); smoke(world, p, way, 6, .2); return; } sound.play(r === SPY ? 'slap' : r === MINER ? 'chop' : r === SCOUT || r === SERGEANT ? 'stab' : 'blade'); world.burst(p, r === SPY ? ['#ffffff', '#f0b64c'] : STEEL, 18, .5, 4); };
+  const spark = (r, own, first) => { const p = mid.clone().addScaledVector(dir, own ? .08 : -.08), way = own ? dir : back; stage.jolt = Math.max(stage.jolt, .25); if (CLANS) { spark97({ stage, world, sound }, r, own ? a : d, own ? d : a, p); return; } if (gun(r) && first) { sound.play('shot'); world.burst(p, FIRE, 22, .5, 3); smoke(world, p, way, 6, .2); return; } sound.play(r === SPY ? 'slap' : r === MINER ? 'chop' : r === SCOUT || r === SERGEANT ? 'stab' : 'blade'); world.burst(p, r === SPY ? ['#ffffff', '#f0b64c'] : STEEL, 18, .5, 4); };
   await stage.tween(1.15, t => {
     const w = t * 3, i = Math.min(2, Math.floor(w)), S = strike(Math.min(1, w - i)), v = w - .5, j = Math.floor(v), C = v > 0 && v < 2 ? strike(v - j) : 0, hd = Math.max(0, S) ** 2, ha = Math.max(0, C) ** 2, qa = pose(A, la, S, a.userData.side), qd = pose(D, ld, C * .85, d.userData.side);
     put(a, pa, dir, ya, { ...qa, fwd: (qa.fwd || 0) - ha * .06, roll: ha * .1 }); put(d, pd, back, yd, { ...qd, fwd: (qd.fwd || 0) - hd * .08, pitch: (qd.pitch || 0) - hd * .2, roll: hd * (i % 2 ? .14 : -.14) });
@@ -84,11 +86,11 @@ async function defuse({ stage, world, sound, a, d, dir, on }) {
   sound.play('fizzle'); on?.('result'); for (let i = 0; i < 12; i++) world.puff(top, { size: .24, alpha: .7, rise: .8, life: 1.4, color: '#eee8dd', wide: .12 }); const s = 1; await stage.tween(.5, t => { d.rotation.set(t * .5 * dir.z, d.rotation.y, -t * .5 * dir.x); d.position.y = -t * .3; d.scale.setScalar(s * (1 - t * .8)); }); world.burst(p.clone().setY(.2), ['#a9713f', '#6b4426', '#6b6f78'], 40, .7); d.visible = false; d.scale.setScalar(s); d.rotation.set(0, 0, 0);
 }
 async function assassinate({ stage, world, sound, a, d, dir }) {
-  const l = joint(a), ld = joint(d), mid = a.position.clone().lerp(d.position, .45).setY(.62), s = 1; let shot = false; await stage.tween(1.25, t => { const c = sin(Math.PI * clamp(t / .5, 0, 1)), g = clamp((t - .55) / .12, 0, 1); a.scale.set(s * (1 + c * .05), s * (1 - c * .13), s * (1 + c * .05)); set(l.head, c * .35); set(l.staff, -.3 * c - 1.1 * g, .5 * g); set(ld.head, .25 * c); set(ld.armL, -.4 * c); if (!shot && t > .7) { shot = true; sound.play('shot'); stage.jolt = .7; world.burst(mid, FIRE, 30, .6, 3); smoke(world, mid, dir, 7, .22); } }, t => t); reset(l); reset(ld); a.scale.setScalar(s);
+  const l = joint(a), ld = joint(d), mid = a.position.clone().lerp(d.position, .45).setY(.62), s = 1; let shot = false; await stage.tween(1.25, t => { const c = sin(Math.PI * clamp(t / .5, 0, 1)), g = clamp((t - .55) / .12, 0, 1); a.scale.set(s * (1 + c * .05), s * (1 - c * .13), s * (1 + c * .05)); set(l.head, c * .35); set(l.staff, -.3 * c - 1.1 * g, .5 * g); set(ld.head, .25 * c); set(ld.armL, -.4 * c); if (!shot && t > .7) { shot = true; stage.jolt = .7; if (CLANS) { sound.play('stab'); world.burst(mid, STEEL, 34, .6, 4); return; } sound.play('shot'); world.burst(mid, FIRE, 30, .6, 3); smoke(world, mid, dir, 7, .22); } }, t => t); reset(l); reset(ld); a.scale.setScalar(s);
 }
 async function capture({ stage, world, sound, a, d, dir }) {
   const l = joint(a), p = d.position.clone(), yaw = d.rotation.y; sound.play('cheer'); await stage.tween(.7, t => { set(l.staff, -1.7 * soft(t)); set(l.armL, -2.3 * soft(t)); a.position.y = Math.abs(sin(t * TAU * 1.5)) * .1; d.rotation.set(sin(t * 20) * .05, yaw, 0); d.position.y = soft(t) * .5; }); a.position.y = 0;
-  for (let i = 0; i < 4; i++) { world.burst(p.clone().add(V((i % 2 - .5) * 1.4, 1.2 + i * .35, (i > 1 ? .5 : -.5))), a.userData.side > 0 ? ['#4f86ff', '#ffffff', '#ff4a55'] : ['#ff4a40', '#ffffff', '#ffd45a'], 80, 1.2, 2.4); sound.play('shot'); await stage.wait(.2); }
+  for (let i = 0; i < 4; i++) { world.burst(p.clone().add(V((i % 2 - .5) * 1.4, 1.2 + i * .35, (i > 1 ? .5 : -.5))), a.userData.side > 0 ? ['#4f86ff', '#ffffff', '#ff4a55'] : ['#ff4a40', '#ffffff', '#ffd45a'], 80, 1.2, 2.4); sound.play(CLANS ? i % 2 ? 'shield' : 'salute' : 'shot', a.userData.side); await stage.wait(.2); }
   const s = 1; await stage.tween(.5, t => { d.position.y = .5 + t * .7; d.rotation.y = yaw + t * 5; d.scale.setScalar(s * (1 - t * .95)); }); d.visible = false; d.scale.setScalar(s); d.position.copy(p); reset(l); unjoint(a);
 }
 
@@ -98,7 +100,7 @@ export async function meet({ stage, world, sound, a, d, A, D, result, veiled, ne
   await Promise.all([turn(stage, a, yawOf(dir), .4), still ? 0 : turn(stage, d, yawOf(back), .4), stage.wait(.5)]); const show = []; if (veiled.a) show.push(unveil({ stage, world, sound, m: a, side: sa, rank: A })); if (veiled.d) show.push(stage.wait(show.length ? .16 : 0).then(() => unveil({ stage, world, sound, m: d, side: sd, rank: D }))); on?.('known'); await Promise.all(show); await stage.wait(.42);
   const c = { stage, world, sound, a, d, A, D, dir, on, result }; if (stage.calm) { if (result <= 0) a.visible = false; if (result >= 0) d.visible = false; } else if (D === FLAG) { on?.('result'); await capture(c); } else if (D === BOMB) { await (result > 0 ? (WW2 ? clearMine(c) : defuse(c)) : explode(c)); await stage.wait(.5); } else {
     if (A === SPY && D === MARSHAL) await assassinate(c); else await (WW2 ? shootout(c) : duel(c)); on?.('result'); await Promise.all([result <= 0 && fall({ stage, world, sound, m: a, away: back }), result >= 0 && fall({ stage, world, sound, m: d, away: dir, spin: .3 })]);
-    if (result) sound.play('salute'); if (result > 0) await salute({ stage, m: a }); if (result < 0) await salute({ stage, m: d });
+    if (result) sound.play('salute', result > 0 ? sa : sd); if (result > 0) await salute({ stage, m: a }); if (result < 0) await salute({ stage, m: d });
   }
   unjoint(a); unjoint(d); a.position.y = d.position.y = 0; if (result < 0) { d.rotation.set(0, yd, 0); } if (result > 0) a.position.copy(from).setY(0); on?.('done');
 }
@@ -110,7 +112,7 @@ const ACTS = {
   [COLONEL]: [(l, t, x) => { const s = Math.max(0, sin(t * Math.PI * 7)) * hold(t); set(l.foreL, -.75 * s); set(l.neck, .2 * hold(t)); return {}; }, (l, t) => { set(l.neck, sin(t * Math.PI * 6) * .24 * hold(t), sin(t * TAU) * .15); set(l.tail, 0, sin(t * 20) * .4 * hold(t)); return {}; }, (l, t) => { const w = sin(Math.PI * clamp((t - .2) / .6, 0, 1)); set(l.foreL, -1.0 * w); set(l.foreR, -.75 * w); set(l.sabre, -.3 * w); return { pitch: -.3 * w, y: .06 * w }; }],
   [MINER]: [(l, t) => { set(l.head, 0, scan(t)); return {}; }, (l, t) => { const w = hold(t); set(l.staff, -.5 * w + sin(t * 24) * .06 * w); set(l.head, .2 * w, .3 * w); return {}; }], [SPY]: [(l, t) => { set(l.head, 0, scan(t)); return { yaw: scan(t) * .2 }; }, (l, t) => { const w = hold(t); set(l.staff, -.25 * w + sin(t * 46) * .13 * w, sin(t * 46) * .22 * w); return {}; }],
 };
-if (WW2) Object.assign(ACTS, ACTS44);
+if (WW2) Object.assign(ACTS, ACTS44); if (CLANS) Object.assign(ACTS, ACTS97);
 const MEN = [(l, t) => { set(l.head, 0, scan(t)); return { yaw: scan(t) * .15 }; }, (l, t) => { set(l.armL, -2.5 * hold(t), 0, -.5 * hold(t)); set(l.head, -.1 * hold(t)); return {}; }, (l, t) => { const w = sin(t * Math.PI * 6) * hold(t); set(l.legL, Math.max(0, w) * -.9); set(l.legR, Math.max(0, -w) * -.9); set(l.armL, w * .4); return { y: Math.abs(w) * .03, roll: w * .03 }; }, (l, t) => { set(l.staff, -.7 * hold(t)); set(l.head, -.12 * hold(t)); return {}; }];
 export class Idle {
   constructor(world, stage, sound) { this.world = world; this.stage = stage; this.sound = sound; this.on = new Map(); this.wait = 1; }

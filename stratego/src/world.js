@@ -18,7 +18,9 @@ export function noise(x, z) {
 }
 // What grows, or used to grow, at a spot: trampled rye, mud and wet grass.
 const TINT = Object.fromEntries(Object.entries({ mud: '#7a6044', grass: '#7f8f45', lush: '#5f7d3a', rye: '#c29c4c', dark: '#40352a', way: '#a68c64' }).map(([k, v]) => [k, new THREE.Color(v)]));
-export function landColour(c, x, z) {
+export let landColour = trampled;
+export const paintLand = f => { landColour = f; }; // another country, another colour
+function trampled(c, x, z) {
   const r = Math.hypot(x, z), f = noise(x * .11 + 40, z * .11), n = noise(x * .9, z * .9), road = Math.abs(x + 13.5 + Math.sin(z * .08) * 1.5);
   c.copy(TINT.grass).lerp(TINT.lush, noise(x * .3 + 8, z * .3)).lerp(TINT.rye, THREE.MathUtils.smoothstep(f, .45, .58) * THREE.MathUtils.smoothstep(r, 14, 20)).lerp(TINT.mud, THREE.MathUtils.clamp(1.2 - r / 14 + (n - .5) * 1.1, 0, 1)).lerp(TINT.dark, noise(x * 2.3, z * 2.3) * .3);
   return road < 1.7 ? c.lerp(TINT.way, (1 - road / 1.7) * .85) : c;
@@ -27,14 +29,14 @@ export function groundAt(x, z) {
   const r = Math.hypot(x, z), k = THREE.MathUtils.smoothstep(r, 9, 27);
   return GROUND + (noise(x * .13, z * .13) * 3.2 + noise(x * .4 + 9, z * .4) * .7 - .5) * k + (noise(x * 1.1, z * 1.1) - .5) * .1 + THREE.MathUtils.smoothstep(r, 34, 60) * 3.5 * noise(x * .05 + 3, z * .05);
 }
-const NOISE = `float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+export const NOISE = `float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
   float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }`;
 const END = `
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`;
-function sky() {
+export function sky() {
   return new THREE.Mesh(new THREE.SphereGeometry(140, 48, 32), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, sun: { value: SUN }, ...TOD },
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',

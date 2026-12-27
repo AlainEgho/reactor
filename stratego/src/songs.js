@@ -4,6 +4,7 @@
 // The guests bring Sakura Sakura, Kalinka (1860), the Volga Boatmen and Mozart's Rondo alla Turca (1783); the other tunes were written for this game in the manner of each country.
 // No party songs: those are banned in Germany and Austria, and the game is for everybody.
 import { ARMY } from './armies.js';
+import { SONGS97, STYLE97 } from './songs97.js';
 // notes: name and beats, r is a rest; pick: beats before the first full bar; chords: one for every `span` beats.
 export const SONGS = [
   { army: 'us', name: 'Yankee Doodle', beat: 0.4, span: 2, pick: 0,
@@ -61,6 +62,7 @@ export const SONGS = [
   { army: 'am', name: 'Evening under Ararat', beat: 0.72, span: 2, pick: 0,
     notes: 'A4 2 A#4 .5 A4 .5 G4 1 A4 3 r 1 F4 1 G4 .5 A4 .5 G4 1 F4 1 E4 3 r 1 F4 1 G4 .5 A4 .5 A#4 1.5 A4 .5 G4 .5 A4 .5 G4 .5 F4 .5 E4 2 F4 .5 E4 .5 D4 1 E4 .5 F4 .5 E4 1 D4 3 r 1',
     chords: 'Dm Gm Dm Dm Dm Gm A A Dm Gm Gm A Dm A Dm Dm' },
+  ...SONGS97, // Scotland, 1297
 ];
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], midi = n => NAMES.indexOf(n.slice(0, -1)) + 12 * (+n.slice(-1) + 1), hz = m => 440 * 2 ** ((m - 69) / 12);
@@ -89,7 +91,7 @@ const dum = (ac, to, t, v = .5) => skin(ac, to, t, 82, .26, v), tek = (ac, to, t
 // A pattern of strokes over two bars of chords: D low, t high, - nothing, one letter for each half beat (or each beat in six-eight).
 const beatOn = ({ ac, to, list, at, beat, span, i, last }, text, low = .5, high = .2) => { if (last) { list.push([at, t => dum(ac, to, t, low)]); return; } const n = span === 3 ? 3 : 4, step = span === 3 ? beat : beat / 2, k = i * n % text.length; for (let j = 0; j < n; j++) { const c = text[k + j]; if (c === 'D') list.push([at + j * step, t => dum(ac, to, t, low)]); if (c === 't') list.push([at + j * step, t => tek(ac, to, t, high)]); } };
 // lead: the tune, note by note. back: everything under it, chord by chord.
-const STYLE = {
+const STYLE = { ...STYLE97,
   jp: { lead: (ac, to, m, t, L, half) => { if (half) breath(ac, to, m + 12, t, L, .11); pluck(ac, to, m, t, Math.max(.7, L * 1.4), half ? .13 : .19, 7); }, // koto, bamboo flute and the big drum
     back: o => { const { ac, to, list, at, beat, root, i, last } = o; list.push([at, t => { pluck(ac, to, near(root, 40), t, 1.3, .16, 4); pluck(ac, to, near(root + 7, 47), t + .05, 1.2, .1, 4); if (i % 2 === 0 || last) { skin(ac, to, t, 58, .7, .55); hit(ac, to, t, .09, .2, 'lowpass', 500); } }]); if (i % 4 === 3 && !last) for (const [d, v] of [[1, .28], [1.5, .4]]) list.push([at + d * beat, t => skin(ac, to, t, 66, .4, v)]); if (i % 2) list.push([at + beat, t => hit(ac, to, t, .05, .12, 'bandpass', 1900, 5)]); } },
   ru: { lead: (ac, to, m, t, L, half) => { for (let u = 0, n = 0; u < Math.max(.05, L); u += .085, n++) pluck(ac, to, m, t + u, .16, n ? .13 : .22, 8); if (half) reed(ac, to, m, t, L, .045, { cut: 4, wave: 'square', shake: .003, slide: 1 }); }, // balalaikas, an accordion and a male choir
@@ -112,7 +114,7 @@ export function score(song, ac, to, drums) {
   }
   chords.forEach((c, i) => {
     const minor = c.endsWith('m'), root = NAMES.indexOf(c.replace('m', '')), at = (pick + i * span) * beat, off = span === 3 ? 2 * beat : beat, tri = [0, minor ? 3 : 4, 7].map(k => near(root + k, 55)), last = i === chords.length - 1;
-    if (own) { own.back({ ac, to, drums, list, at, beat, span, root, tri, i, last }); return; }
+    if (own) { own.back({ ac, to, drums, list, at, beat, span, root, tri, i, last, home: NAMES.indexOf(chords[0].replace('m', '')) }); return; }
     list.push([at, t => { tuba(ac, to, near(root + (i % 2 && chords[i - 1] === c ? 7 : 0), 34), t, Math.min(.34, off * .9), .2); if (i % 2 === 0 || last) drums.bass(t, .5, to); if (!last) drums.snare(t, .07, to); }]);
     if (!last) list.push([at + off, t => { for (const m of tri) horn(ac, to, m, t, Math.min(.16, beat * .7), .026, 4); drums.snare(t, .13, to); if (i % 4 === 3) drums.snare(t + (span === 3 ? beat : beat * span / 2) / 2, .08, to); }]);
   });

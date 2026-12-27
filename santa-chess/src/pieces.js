@@ -350,7 +350,7 @@ export const usePieces = s => { set = s; };
 let bases = true; // the round disc under every piece, which the player can switch off
 export const useBases = on => { bases = on; };
 function model(p, special) {
-  const id = set.id + p + (special ? '*' : '') + (bases ? '' : '-');
+  const id = set.id + p + (special ? '*' + special : '') + (bases ? '' : '-');
   if (!cache.has(id)) { const k = set.make(p, special); if (!bases) k.withoutBase(.085); let rig; cache.set(id, { ...k.build(undefined, 'tail'), tail: k.pivots.tail && k.part('tail'), rig: () => rig ||= k.rig() }); }
   return cache.get(id);
 }

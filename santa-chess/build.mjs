@@ -2,7 +2,7 @@
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const opt = { bundle: true, minify: true, write: false, target: 'es2022', legalComments: 'none', logLevel: 'warning' };
+const opt = { bundle: true, minify: true, write: false, target: 'es2022', legalComments: 'none', logLevel: 'warning', alias: { kit: './src/kit.js' }, nodePaths: ['node_modules'] };
 const js = async (entry, define) => (await build({ ...opt, entryPoints: [entry], format: 'iife', define })).outputFiles[0].text;
 const worker = await js('src/ai-worker.js');
 const app = await js('src/main.js', { __WORKER__: JSON.stringify(worker) });
@@ -21,18 +21,19 @@ const css = [
   face('Grenze Gotisch Variable', '100 900', '@fontsource-variable/grenze-gotisch/files/grenze-gotisch-latin-wght-normal.woff2'),
   face('Grenze', 400, '@fontsource/grenze/files/grenze-latin-400-normal.woff2'),
   face('Grenze', 700, '@fontsource/grenze/files/grenze-latin-700-normal.woff2'),
+  face('Uncial Antiqua', 400, '@fontsource/uncial-antiqua/files/uncial-antiqua-latin-400-normal.woff2'),
   readFileSync('src/style.css', 'utf8'),
 ].join('\n');
 
 // The loader carries its pictures inside, so none of them comes late.
 const pic = name => `url(data:image/webp;base64,${readFileSync(`src/loader/${name}.webp`).toString('base64')})`;
 const loader = readFileSync('src/loader/loader.css', 'utf8').replace(/url\((\w+)\.webp\)/g, (_, name) => pic(name));
-const others = ['war', 'norse', 'orcs'].map(w => `:root[data-world="${w}"]{--pic:${pic(w)}}`).join('\n');
+const others = ['war', 'norse', 'orcs', 'scots'].map(w => `:root[data-world="${w}"]{--pic:${pic(w)}}`).join('\n');
 
 const html = readFileSync('src/index.html', 'utf8')
   .replace('/*LOADER*/', () => loader + others)
   .replace('/*WORLD*/', () => readFileSync('src/loader/world.js', 'utf8').trim())
   .replace('/*CSS*/', () => css)
-  .replace('/*JS*/', () => '/* Includes three.js (MIT, three.js authors) and the Sansita, Bodoni Moda, Libre Caslon Text, Metamorphous, Alegreya, Grenze and Grenze Gotisch fonts (OFL 1.1). */\n' + app.replace(/<\/script/gi, '<\\/script'));
+  .replace('/*JS*/', () => '/* Includes three.js (MIT, three.js authors) and the Sansita, Bodoni Moda, Libre Caslon Text, Metamorphous, Alegreya, Grenze, Grenze Gotisch and Uncial Antiqua fonts (OFL 1.1). */\n' + app.replace(/<\/script/gi, '<\\/script'));
 writeFileSync('index.html', html);
 console.log(`index.html  ${(html.length / 1024).toFixed(0)} KB`);

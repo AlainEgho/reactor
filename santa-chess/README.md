@@ -1,10 +1,10 @@
-# Sleighmate, Waterloo, Ragnarök and Emberhold: 3D chess in four worlds
+# Sleighmate, Waterloo, Wallace, Ragnarök and Emberhold: 3D chess in five worlds
 
-Play Santa against the Grinch on a gingerbread board in the snow, Napoleon against Wellington on a campaign map at Waterloo, Odin against Loki on an island in a fjord on the last night of the world, or the last kingdom against an orc warband on islands floating in the sky. It runs in the browser, works offline, and is one HTML file of about 1.5 MB.
+Play Santa against the Grinch on a gingerbread board in the snow, Napoleon against Wellington on a campaign map at Waterloo, William Wallace against Edward Longshanks on a carved stone board at Stirling Bridge, Odin against Loki on an island in a fjord on the last night of the world, or the last kingdom against an orc warband on islands floating in the sky. It runs in the browser, works offline, and is one HTML file of about 1.5 MB.
 
 ## Play
 
-Download `index.html` and open it in a browser. There is nothing to install. Choose Christmas, Waterloo, Vikings or Orcs on the start screen. Add `#christmas`, `#waterloo`, `#vikings` or `#orcs` to the address to open one directly.
+Download `index.html` and open it in a browser. There is nothing to install. Choose Christmas, Waterloo, Scotland, Vikings or Orcs on the start screen. Add `#christmas`, `#waterloo`, `#scotland`, `#vikings` or `#orcs` to the address to open one directly.
 
 ## The pieces
 
@@ -25,6 +25,15 @@ Download `index.html` and open it in a browser. There is nothing to install. Cho
 | Bishop | Eagle bearer | Ensign |
 | Rook | Cannon | Cannon |
 | Pawn | Line infantry | Redcoats |
+
+| Piece | The Scots | The English |
+| --- | --- | --- |
+| King | William Wallace, half his face painted blue | Edward Longshanks |
+| Queen | Isabella of Buchan | Margaret of France |
+| Knight | Hill rider on a pony | Knight in full mail |
+| Bishop | Piper | Longbowman |
+| Rook | Schiltron, a ring of spears | Trebuchet |
+| Pawn | Clansmen | Men-at-arms |
 
 | Piece | Odin's side | Loki's side |
 | --- | --- | --- |
@@ -51,6 +60,7 @@ Download `index.html` and open it in a browser. There is nothing to install. Cho
 - Waiting pieces have small habits of their own: soldiers salute, horses paw the ground, presents peek out
 - Round the Christmas board: igloos, waving snowmen, campfires, and Santa's sleigh waiting with two reindeer
 - In Waterloo a drum major and five drummer boys march up beside the board now and then, play, and march off
+- In Scotland the castle stands above the Forth and its narrow bridge, with standing stones, heather, Highland cattle and an eagle overhead; pipers and drummers march up beside the board. It is the Scotland of history in 1297, not of any film
 - In Ragnarök the world serpent swims round the island, valkyries fly past under the northern lights, a burning ship drifts on the fjord, and lightning strikes when a king is in check
 - In Emberhold a dragon circles the floating islands and sometimes sweeps past the board breathing fire, and gryphons or rocket goblins fly by
 - The runes round the Ragnarök board and the glowing cracks in the Emberhold board show whose move it is
@@ -69,10 +79,12 @@ npm run build
 npm test
 ```
 
-The build bundles `src/` into `index.html`. The chess engine is in `src/engine.js`, and `src/themes.js` holds everything that differs between the four games. The fights are in `src/fight.js`. The characters are in `src/pieces.js`, `src/war-pieces.js`, `src/norse-pieces.js` and `src/orcs-pieces.js`.
+The build bundles `src/` into `index.html`. The chess engine is in `src/engine.js`, and `src/themes.js` holds everything that differs between the five games. The fights are in `src/fight.js`. The characters are in `src/pieces.js`, `src/war-pieces.js`, `src/scots-pieces.js`, `src/norse-pieces.js` and `src/orcs-pieces.js`. The people, engines, landscape and tunes of Scotland are shared with The Hidden Hand and lie in `../scots/`.
+
+`tools/film.mjs` films one battle frame by frame with its own sounds, and `tools/film-cut.mjs` joins the five into a one-minute film (they need Chrome, playwright-core and ffmpeg).
 
 ## Credits
 
-Made with [three.js](https://threejs.org) and the Sansita, Sansita Swashed, Bodoni Moda, Libre Caslon Text, Metamorphous, Alegreya, Grenze and Grenze Gotisch fonts. Their licences are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). Built with Claude Code.
+Made with [three.js](https://threejs.org) and the Sansita, Sansita Swashed, Bodoni Moda, Libre Caslon Text, Metamorphous, Alegreya, Uncial Antiqua, Grenze and Grenze Gotisch fonts. Their licences are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). Built with Claude Code.
 
 This is a free, fan-made project. It is not affiliated with or endorsed by Dr. Seuss Enterprises, which owns the Grinch and Max. The characters and places of Emberhold were made up for this game.

@@ -2,13 +2,16 @@
 // The squares are only scratched into the ground.
 import * as THREE from 'three';
 import { Kit, rand } from './kit.js';
-import { canvasTexture } from './board.js';
-import { WW2 } from './era.js';
+import { canvasTexture, towns } from './board.js';
+import { WW2, CLANS } from './era.js';
+import * as SCO from './scotland.js';
+import { litter97 } from './litter97.js';
 import { litter44 } from './world44.js';
 import { noise, groundAt, landColour } from './world.js';
 import { contours, POOLS } from './hills.js';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
-import { LAND, LAKES, RIVERS, RANGES, trace } from './europe.js';
+import * as EUR from './europe.js';
+const { trace } = EUR, { LAND, LAKES, RIVERS, RANGES } = CLANS ? SCO : EUR;
 
 const SPAN = 10.24, TAU = Math.PI * 2, smooth = THREE.MathUtils.smoothstep;
 const PIT = [[-3.1, -.75, .42], [3.55, .7, .36], [.25, .3, .5], [-4.35, 1.05, .3], [4.5, -2.1, .3], [-1.45, 3.1, .3], [1.6, -3.4, .34], [-3.6, -3.7, .28], [3.2, 4.1, .3]];
@@ -20,9 +23,9 @@ function earth() {
   const map = canvasTexture(S, g => {
     const both = f => { f(g, false); f(h, true); }; g.lineCap = h.lineCap = g.lineJoin = h.lineJoin = 'round';
     // broad patches first: churned mud, dry clay, and what is left of the grass
-    const n = 320, low = document.createElement('canvas'), mask = document.createElement('canvas'); low.width = low.height = mask.width = mask.height = n; const lx = low.getContext('2d'), mx = mask.getContext('2d'), a = lx.createImageData(n, n), b = mx.createImageData(n, n), P = (WW2 ? ['#5d4531', '#73573b', '#5f5434', '#3a2b1f'] : ['#7d6243', '#a08357', '#747a3c', '#4b3b29']).map(c => { const q = new THREE.Color(c).convertLinearToSRGB(); return [q.r * 255, q.g * 255, q.b * 255]; });
+    const n = 320, low = document.createElement('canvas'), mask = document.createElement('canvas'); low.width = low.height = mask.width = mask.height = n; const lx = low.getContext('2d'), mx = mask.getContext('2d'), a = lx.createImageData(n, n), b = mx.createImageData(n, n), P = (WW2 ? ['#5d4531', '#73573b', '#5f5434', '#3a2b1f'] : CLANS ? ['#6f6040', '#94875a', '#667a38', '#42382a'] : ['#7d6243', '#a08357', '#747a3c', '#4b3b29']).map(c => { const q = new THREE.Color(c).convertLinearToSRGB(); return [q.r * 255, q.g * 255, q.b * 255]; });
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const x = (i + .5) / n * SPAN - SPAN / 2, z = (j + .5) / n * SPAN - SPAN / 2, f = noise(x * 1.3 + 50, z * 1.3) * .6 + noise(x * 3.7, z * 3.7 + 20) * .4, clay = smooth(noise(x * .8 + 11, z * .8 + 3), .5, .85), green = smooth(noise(x * .62 + 31, z * .62 + 7) * .65 + noise(x * 2.4, z * 2.4) * .35, .46, .72) * (WW2 ? .3 : .85), wet = smooth(f, .55, .9) * .55, o = (j * n + i) * 4;
+      const x = (i + .5) / n * SPAN - SPAN / 2, z = (j + .5) / n * SPAN - SPAN / 2, f = noise(x * 1.3 + 50, z * 1.3) * .6 + noise(x * 3.7, z * 3.7 + 20) * .4, clay = smooth(noise(x * .8 + 11, z * .8 + 3), .5, .85), green = smooth(noise(x * .62 + 31, z * .62 + 7) * .65 + noise(x * 2.4, z * 2.4) * .35, .46, .72) * (WW2 ? .3 : CLANS ? 1 : .85), wet = smooth(f, .55, .9) * .55, o = (j * n + i) * 4;
       for (let c = 0; c < 3; c++) { let v = P[0][c]; v += (P[1][c] - v) * clay; v += (P[2][c] - v) * green; v += (P[3][c] - v) * wet; a.data[o + c] = v; } a.data[o + 3] = 255;
       const e = SPAN / 2 - Math.max(Math.abs(x), Math.abs(z)); b.data[o + 3] = 255 * smooth(e + (noise(x * 2.2 + 5, z * 2.2) - .5) * .34, .06, .42);
     }
@@ -35,7 +38,7 @@ function earth() {
       for (const r of RANGES) for (let i = 0; i < r.length - 1; i++) { const [a, b] = [r[i], r[i + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .085); for (let k = 0; k < n; k++) { const x = X(a[0] + (b[0] - a[0]) * k / n + rand(-.07, .07)), y = X(a[1] + (b[1] - a[1]) * k / n + rand(-.06, .06)), q = rand(.05, .1) * U; for (const [e, style, v] of [[-1, 'rgba(24,15,9,.42)', 60], [1, 'rgba(232,200,146,.34)', 225]]) for (const [c, col] of [[g, style], [h, tone(v, .6)]]) { c.fillStyle = col; c.beginPath(); c.moveTo(x, y - q); c.lineTo(x + e * q * .95, y + q * .65); c.lineTo(x + e * q * .1, y + q * .4); c.closePath(); c.fill(); } } } g.restore();
       g.globalAlpha = .56; g.drawImage(sea, 0, 0, S, S); g.globalAlpha = 1; g.save(); g.beginPath(); g.rect(0, 0, S, S); for (const r of LAND) { r.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](X(x), X(z))); g.closePath(); } g.clip('evenodd'); for (const [w, a] of [[.42, .06], [.26, .08], [.1, .12]]) { g.strokeStyle = `rgba(132,170,186,${a})`; g.lineWidth = w * U; trace(g, LAND, X); g.stroke(); } g.restore();
       g.strokeStyle = 'rgba(40,62,76,.55)'; g.lineWidth = .028 * U; trace(g, RIVERS, X, false); g.stroke(); g.strokeStyle = 'rgba(18,12,8,.62)'; g.lineWidth = .026 * U; trace(g, [...LAND, ...LAKES], X); g.stroke();
-      h.fillStyle = tone(176, .8); trace(h, LAND, X); h.fill(); h.strokeStyle = tone(96, .5); h.lineWidth = .03 * U; trace(h, RIVERS, X, false); h.stroke(); }
+      h.fillStyle = tone(176, .8); trace(h, LAND, X); h.fill(); h.strokeStyle = tone(96, .5); h.lineWidth = .03 * U; trace(h, RIVERS, X, false); h.stroke(); if (CLANS) towns(g, X, U, 'rgba(24,14,8,', true); }
     // the guns were dragged through here: pairs of ruts
     for (const pts of [[[-5.3, -2.7], [-1.5, -1.9], [.2, .1], [.6, 5.3]], [[5.3, -3.4], [3.2, -.9], [.1, .4], [-5.3, 2.6]], [[4.0, -5.3], [4.3, -1], [3.9, 2], [5.3, 4.4]]]) for (const off of [-.17, .17]) {
       const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))), line = Array.from({ length: 90 }, (_, i) => { const p = c.getPoint(i / 89), t = c.getTangent(i / 89); return [X(p.x - t.z * off + (noise(i * .4, off * 9) - .5) * .03), X(p.z + t.x * off)]; });
@@ -45,13 +48,13 @@ function earth() {
     // boots and hooves
     for (let i = 0; i < 46; i++) { let x = rand(-5, 5), z = rand(-5, 5), w = rand(0, TAU); const hoof = i % 3 === 0; for (let k = 0; k < 9; k++) { w += rand(-.16, .16); x += Math.sin(w) * .2; z -= Math.cos(w) * .2; const s = k % 2 ? 1 : -1, px = X(x + Math.cos(w) * .055 * s), py = X(z + Math.sin(w) * .055 * s); both((c, bump) => { c.save(); c.translate(px, py); c.rotate(w); c.fillStyle = c.strokeStyle = bump ? tone(25, .6) : 'rgba(34,22,13,.32)'; if (hoof) { c.lineWidth = .02 * U; c.beginPath(); c.arc(0, 0, .036 * U, 2.6, 6.8); c.stroke(); } else { c.beginPath(); c.ellipse(0, -.03 * U, .026 * U, .042 * U, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(0, .042 * U, .021 * U, .02 * U, 0, 0, 7); c.fill(); } c.restore(); }); } }
     // where the shells came down: a dark bowl, a bright lip on the sunny side, earth thrown out all round
-    for (const [x, z, r] of PIT) {
+    for (const [x, z, r] of CLANS ? [] : PIT) {
       const cx = X(x), cy = X(z), R = r * U; for (let i = 0; i < 70; i++) { const w = rand(0, TAU), d = R * rand(.8, 1.9), q = rand(.01, .045) * U; both((c, bump) => { c.fillStyle = bump ? tone(215, .5) : i % 3 ? 'rgba(48,33,20,.4)' : 'rgba(170,138,92,.35)'; c.beginPath(); c.ellipse(cx + Math.cos(w) * d, cy + Math.sin(w) * d, q * 1.5, q * .7, w, 0, 7); c.fill(); }); }
       const q = g.createRadialGradient(cx, cy, 0, cx, cy, R * 1.25); q.addColorStop(0, 'rgba(24,16,11,.68)'); q.addColorStop(.45, 'rgba(34,23,15,.55)'); q.addColorStop(.68, 'rgba(62,44,28,.3)'); q.addColorStop(.8, 'rgba(176,144,98,.34)'); q.addColorStop(1, 'rgba(120,94,62,0)'); g.fillStyle = q; g.fillRect(cx - R * 1.3, cy - R * 1.3, R * 2.6, R * 2.6);
       const p = h.createRadialGradient(cx, cy, 0, cx, cy, R * 1.25); p.addColorStop(0, tone(0, .95)); p.addColorStop(.5, tone(30, .8)); p.addColorStop(.76, tone(240, .8)); p.addColorStop(1, tone(128, 0)); h.fillStyle = p; h.fillRect(cx - R * 1.3, cy - R * 1.3, R * 2.6, R * 2.6);
     }
     // blades of grass and broken straw, thicker where it is green
-    for (let i = 0; i < 15000; i++) { const x = rand(-5.1, 5.1), z = rand(-5.1, 5.1), green = noise(x * .62 + 31, z * .62 + 7) * .65 + noise(x * 2.4, z * 2.4) * .35; if (WW2 ? i % 9 : green < .4 && i % 6) continue; const w = rand(0, TAU), l = rand(.03, .11) * U, px = X(x), py = X(z), lift = rand(); g.strokeStyle = WW2 ? `rgba(${lift < .5 ? '30,20,12' : '150,122,80'},${.18 + lift * .16})` : green < .4 ? `rgba(206,176,112,${.2 + lift * .3})` : lift < .35 ? 'rgba(44,52,20,.45)' : lift < .75 ? 'rgba(124,136,62,.5)' : 'rgba(178,172,92,.42)'; g.lineWidth = rand(.006, .013) * U; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + Math.cos(w) * l * .5, py + Math.sin(w) * l * .3, px + Math.cos(w) * l, py + Math.sin(w) * l); g.stroke(); if (i % 3 === 0) { h.strokeStyle = tone(lift < .4 ? 70 : 200, .5); h.lineWidth = .014 * U; h.beginPath(); h.moveTo(px, py); h.lineTo(px + Math.cos(w) * l, py + Math.sin(w) * l); h.stroke(); } }
+    for (let i = 0; i < 15000; i++) { const x = rand(-5.1, 5.1), z = rand(-5.1, 5.1), green = noise(x * .62 + 31, z * .62 + 7) * .65 + noise(x * 2.4, z * 2.4) * .35; if (WW2 ? i % 9 : green < (CLANS ? .3 : .4) && i % 6) continue; const w = rand(0, TAU), l = rand(.03, .11) * U, px = X(x), py = X(z), lift = rand(); g.strokeStyle = WW2 ? `rgba(${lift < .5 ? '30,20,12' : '150,122,80'},${.18 + lift * .16})` : green < .4 ? `rgba(206,176,112,${.2 + lift * .3})` : lift < .35 ? 'rgba(44,52,20,.45)' : lift < .75 ? 'rgba(124,136,62,.5)' : 'rgba(178,172,92,.42)'; g.lineWidth = rand(.006, .013) * U; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + Math.cos(w) * l * .5, py + Math.sin(w) * l * .3, px + Math.cos(w) * l, py + Math.sin(w) * l); g.stroke(); if (i % 3 === 0) { h.strokeStyle = tone(lift < .4 ? 70 : 200, .5); h.lineWidth = .014 * U; h.beginPath(); h.moveTo(px, py); h.lineTo(px + Math.cos(w) * l, py + Math.sin(w) * l); h.stroke(); } }
     // the squares: one thin scratch with a crumb of light along it, just enough to count by
     for (let i = 0; i <= 10; i++) for (const up of [0, 1]) { const line = (c, d, w, style) => { c.strokeStyle = style; c.lineWidth = w * U; c.beginPath(); for (let k = 0; k <= 100; k++) { const v = k / 10 - 5, q = i - 5 + (noise(v * 1.6 + i * 7, up * 30 + i) - .5) * .035 + d, x = X(up ? q : v), y = X(up ? v : q); c[k ? 'lineTo' : 'moveTo'](x, y); } c.stroke(); }; line(g, .017, .016, 'rgba(236,206,150,.15)'); line(g, 0, .02, 'rgba(22,13,7,.34)'); line(h, 0, .03, tone(60, .4)); }
     g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0, S, S); g.globalCompositeOperation = 'source-over';
@@ -93,7 +96,7 @@ function pebbles() {
 }
 function tufts() { // small ones on the corners of the squares, where nobody stands; taller ones outside
   const k = new Kit(); for (let i = 0; i < 6; i++) k.add('cloth', new THREE.ConeGeometry(.013, .2, 3).translate(0, .09, 0), i % 3 ? '#8f9a48' : '#bda75c', { p: [Math.cos(i * 1.05) * .035, 0, Math.sin(i * 1.05) * .035], r: [Math.sin(i * 1.05) * .45, 0, -Math.cos(i * 1.05) * .45] });
-  const list = []; for (let i = 0; i < (WW2 ? 40 : 260); i++) { const x = Math.round(rand(-5, 5)) + rand(-.13, .13), z = Math.round(rand(-5, 5)) + rand(-.13, .13); if (soggy(x, z, 1.15) || noise(x * .62 + 31, z * .62 + 7) < .42) continue; list.push([x, 0, z, rand(.45, .85)]); }
+  const list = []; for (let i = 0; i < (WW2 ? 40 : 260); i++) { const x = Math.round(rand(-5, 5)) + rand(-.13, .13), z = Math.round(rand(-5, 5)) + rand(-.13, .13); if (soggy(x, z, 1.15) || noise(x * .62 + 31, z * .62 + 7) < (CLANS ? .36 : .42)) continue; list.push([x, 0, z, rand(.45, .85)]); }
   for (let i = 0; i < 1500 && list.length < 900; i++) { const x = rand(-8, 8), z = rand(-8, 8), m = Math.max(Math.abs(x), Math.abs(z)); if (m < 5.2 || noise(x * .8 + 20, z * .8) < .36 || (m < 5.95 && rand() < .75)) continue; list.push([x, heightAt(x, z) - .02, z, m < 5.95 ? rand(.6, .9) : rand(1.1, 2.4)]); }
   const { geometry, materials } = k.build(), m = new THREE.InstancedMesh(geometry, materials, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0); list.forEach(([x, y, z, s], i) => m.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(UP, rand(0, 6)), new THREE.Vector3(s, s, s)))); m.receiveShadow = true; m.frustumCulled = false; return m;
 }
@@ -104,7 +107,7 @@ function pools(world) { // rain standing in the shell holes, holding the sky
 
 // sheet: the ground plan of the squares, with holes where the ponds are. It can be laid again when the ponds have moved.
 export function makeField(world, sheet) {
-  const g = new THREE.Group(), { map, bump } = earth(), top = new THREE.Mesh(new THREE.BufferGeometry(), contours(new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.2, roughness: .93, transparent: true }))); top.rotation.x = -Math.PI / 2; top.receiveShadow = true; world.soaks.push(top.material); g.add(rise(world), top, WW2 ? litter44(heightAt) : litter()); let loose = [];
+  const g = new THREE.Group(), { map, bump } = earth(), top = new THREE.Mesh(new THREE.BufferGeometry(), contours(new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.2, roughness: .93, transparent: true }))); top.rotation.x = -Math.PI / 2; top.receiveShadow = true; world.soaks.push(top.material); g.add(rise(world), top, WW2 ? litter44(heightAt) : CLANS ? litter97(heightAt) : litter()); let loose = [];
   g.userData.lay = geo => { top.geometry.dispose(); top.geometry = new TessellateModifier(.2, 14).modify(geo); for (const m of loose) { g.remove(m); m.traverse(q => q.geometry?.dispose()); } loose = [tufts(), pools(world), ...(WW2 ? [] : [pebbles()])]; g.add(...loose); };
   g.userData.lay(sheet); return g;
 }

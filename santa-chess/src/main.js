@@ -79,8 +79,9 @@ function pilePlace(mesh, p, n) {
   return new THREE.Vector3(side * (6.15 + Math.floor(n / 8) * .72), GROUND + .02, side * (4.0 - (n % 8) * .66));
 }
 function put(sq, p) {
-  const m = makePiece(p, Math.abs(p) === N && sq === rudolph()); m.userData.p = p; m.userData.at = at(sq); m.position.copy(at(sq)); m.rotation.y = facing(p); m.scale.setScalar(SIZE); stage.scene.add(m); men.set(sq, m); return m;
+  const m = makePiece(p, T.pieces.variant ? T.pieces.variant(p, origin(sq)) : Math.abs(p) === N && sq === rudolph()); m.userData.p = p; m.userData.at = at(sq); m.position.copy(at(sq)); m.rotation.y = facing(p); m.scale.setScalar(SIZE); stage.scene.add(m); men.set(sq, m); return m;
 }
+const origin = (sq, n = game.moves.length) => { while (n--) if (to(game.moves[n]) === sq) sq = from(game.moves[n]); return sq; }; // where the piece on this square began the game
 function taken() { // piece codes captured so far, in order
   const g = new Game(); return game.moves.flatMap(m => { const s = g.pos.side; g.pos.make(m); return captured(m) ? [-s * captured(m)] : []; });
 }
@@ -89,7 +90,8 @@ function sync() {
   rest.clear(); stage.settle(); for (const m of [...men.values(), ...pile]) stage.scene.remove(m); men.clear(); pile.length = 0;
   for (let s = 0; s < 120; s++) if (!(s & 0x88) && game.pos.b[s]) put(s, game.pos.b[s]);
   const n = { 1: 0, [-1]: 0 };
-  for (const p of taken()) { const m = makePiece(p); m.userData.p = p; m.position.copy(pilePlace(m, p, n[Math.sign(p)]++)); stage.scene.add(m); pile.push(m); }
+  const fell = game.moves.flatMap((m, i) => captured(m) ? [origin(to(m), i)] : []);
+  for (const [i, p] of taken().entries()) { const m = makePiece(p, T.pieces.variant?.(p, fell[i]) || false); m.userData.p = p; m.position.copy(pilePlace(m, p, n[Math.sign(p)]++)); stage.scene.add(m); pile.push(m); }
 }
 function hop(mesh, target, { sec = .42, h = .5, e = ease.inOut } = {}) {
   const a = mesh.position.clone(), ry = mesh.rotation.y, dir = target.clone().sub(a).normalize();
@@ -385,10 +387,10 @@ function castRows() {
 
 async function main() {
   await new Promise(r => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 150); }); // let the loader show before the heavy work
-  await Promise.all(['700 40px "Sansita Swashed Variable"', '400 16px "Sansita"', '700 16px "Sansita"', '600 40px "Bodoni Moda Variable"', '400 16px "Libre Caslon Text"', '700 16px "Libre Caslon Text"', '400 40px "Metamorphous"', '400 16px "Alegreya"', '700 16px "Alegreya"', '700 40px "Grenze Gotisch Variable"', '400 16px "Grenze"', '700 16px "Grenze"'].map(f => document.fonts.load(f))).catch(() => {});
+  await Promise.all(['700 40px "Sansita Swashed Variable"', '400 16px "Sansita"', '700 16px "Sansita"', '600 40px "Bodoni Moda Variable"', '400 16px "Libre Caslon Text"', '700 16px "Libre Caslon Text"', '400 40px "Metamorphous"', '400 40px "Uncial Antiqua"', '400 16px "Alegreya"', '700 16px "Alegreya"', '700 40px "Grenze Gotisch Variable"', '400 16px "Grenze"', '700 16px "Grenze"'].map(f => document.fonts.load(f))).catch(() => {});
   try { stage = new Stage($('board'), calm); } catch { $('loading').innerHTML = '<p>This game needs WebGL, and this browser has it switched off. Turn on hardware acceleration in the browser settings, then reload.</p>'; return; }
   marks = new Markers(stage.scene); shade = new ContactShadows(stage.scene); trail = new Trail(stage.scene); ai.init();
-  const asked = /viking|ragnar|odin|loki|norse/i.test(location.hash) ? 'norse' : /ember|orc|fantasy|kingdom|warband/i.test(location.hash) ? 'orcs' : /waterloo|napoleon/i.test(location.hash) ? 'war' : /christmas|santa/i.test(location.hash) ? 'xmas' : store.get('theme'); useBases(store.get('bases') !== false); useTheme(THEMES[asked] ? asked : 'xmas');
+  const asked = /viking|ragnar|odin|loki|norse/i.test(location.hash) ? 'norse' : /ember|orc|fantasy|kingdom|warband/i.test(location.hash) ? 'orcs' : /waterloo|napoleon/i.test(location.hash) ? 'war' : /scot|wallace|stirling|braveheart|england/i.test(location.hash) ? 'scots' : /christmas|santa/i.test(location.hash) ? 'xmas' : store.get('theme'); useBases(store.get('bases') !== false); useTheme(THEMES[asked] ? asked : 'xmas');
   let idle = 14; stage.onFrame.push(dt => {
     { const f = world.fog, thick = f.thick ??= f.density; f.density = thick * (TOUCH.matches ? 1 - THREE.MathUtils.smoothstep(stage.at.el, 22, 42) : 1); } // on a phone, seen from above, fog would lie over the whole board
     world.update(dt); world.px(innerHeight * stage.ratio / (2 * Math.tan(17 * Math.PI / 180))); if (!calm) cover.fall(dt);
