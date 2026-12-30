@@ -1,6 +1,8 @@
 /* The first thing the page shows: small, and complete before the fonts and the game arrive. */
 :root{--l1:#15110e;--l2:#54391f;--l3:#ffc566;--pic:url(1944.webp)}
 :root[data-world="1297"]{--l1:#0d1524;--l2:#24406e;--l3:#8fb8ff;--pic:none}
+:root[data-world="30"]{--l1:#1c0f12;--l2:#7a3b1c;--l3:#ffcf6a;--pic:none}
+:root[data-world="2150"]{--l1:#170a12;--l2:#6b2a20;--l3:#7fe9ff;--pic:none}
 :root[data-world="1815"]{--l1:#15110e;--l2:#4a3420;--l3:#f0c060;--pic:none}
 body{margin:0;background:var(--l1)}
 #loading{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;color:#f4ead4;background:radial-gradient(circle at 50% 44%,var(--l2),var(--l1) 65%);font:600 19px/1.35 Georgia,"Times New Roman",serif;transition:opacity .4s}

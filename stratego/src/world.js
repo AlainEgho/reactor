@@ -30,7 +30,7 @@ export function groundAt(x, z) {
   return GROUND + (noise(x * .13, z * .13) * 3.2 + noise(x * .4 + 9, z * .4) * .7 - .5) * k + (noise(x * 1.1, z * 1.1) - .5) * .1 + THREE.MathUtils.smoothstep(r, 34, 60) * 3.5 * noise(x * .05 + 3, z * .05);
 }
 export const NOISE = `float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-  float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+  float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(floor(i+.5)),h(floor(i+vec2(1.5,.5))),f.x), mix(h(floor(i+vec2(.5,1.5))),h(floor(i+1.5)),f.x), f.y); }
   float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }`;
 const END = `
         #include <tonemapping_fragment>
@@ -285,7 +285,7 @@ export class World {
   colours() {
     for (const [x, z, f, n] of WW2 ? [[0, 16.4, 1], [0, -16.4, -1], [10.9, 11.2, 1], [-10.9, -11.2, -1]].map(([x, z, s], i) => { const [f, ...n] = i === 2 && ARMY[1].key === 'us' ? [union, 56, 36] : i === 3 && ARMY[-1].key === 'us' ? [union, 56, 36] : ARMY[s].flag; return [x, z, f, n]; }) : [[0, 16.4, tricolour, [24, 10]], [0, -16.4, union, [56, 36]], [10.9, 11.2, tricolour, [24, 10]], [-10.9, -11.2, union, [56, 36]]]) {
       const k = new Kit(); k.cyl('cloth', '#5b3d26', [0, 1.15, 0], .018, .024, 2.3); k.ball('metal', '#f0b64c', [0, 2.33, 0], .045); flag(k, [0, 1.98, 0], .86, .56, f, ...n);
-      const m = k.mesh(); m.castShadow = false; m.position.set(x, groundAt(x, z) - .05, z); m.scale.setScalar(2); m.rotation.y = z > 0 ? -.35 : .3; this.scene.add(m);
+      const m = k.mesh(); m.castShadow = false; m.position.set(x, groundAt(x, z) - .05, z); m.scale.setScalar(2); m.rotation.y = z > 0 ? -.35 : .3; this.scene.add(m); m.userData.high = m.position.y; (this.standards ||= { 1: [], [-1]: [] })[z > 0 ? 1 : -1].push(m);
     }
   }
   guns() {

@@ -1,9 +1,11 @@
 // Waterloo, 18 June 1815: the French of Napoleon and the British of Wellington. Every piece faces +z and stands on y = 0.
 import * as THREE from 'three';
 import { Kit, rand, detail } from './kit.js';
-import { WW2, CLANS } from './era.js';
+import { WW2, OWN, of } from './era.js';
 import { MAKE44, SIZE44, TITLE44 } from './figures44.js';
 import { MAKE97, SIZE97, TITLE97, TEAM97 } from './figures97.js';
+import { MAKE30, SIZE30, TITLE30, TEAM30 } from './figures30.js';
+import { MAKE21, SIZE21, TITLE21, TEAM21 } from './figures21.js';
 import { TEAM44, WHO44, SIDE44 } from './armies.js';
 import { SPY, SCOUT, MINER, SERGEANT, LIEUTENANT, CAPTAIN, MAJOR, COLONEL, GENERAL, MARSHAL, BOMB, FLAG } from './engine.js';
 
@@ -406,14 +408,14 @@ function stranger(c) {
   for (const s of [-1, 1]) k.ball('glow', '#ffe9c0', [s * .046, 1.0, .118], .011, [1.5, .7, .5], { g: .35 });
   bicorne(k, { ...c, felt: '#17151b' }, 1.075, .138, true); k.lift(.98, .085); base(k, c, .37); return k;
 }
-const MAKE = WW2 ? MAKE44 : CLANS ? MAKE97 : { 0: stranger, [SPY]: spy, [SCOUT]: skirmisher, [MINER]: sapper, [SERGEANT]: sergeant, [LIEUTENANT]: lieutenant, [CAPTAIN]: captain, [MAJOR]: major, [COLONEL]: rider, [GENERAL]: general, [MARSHAL]: c => c.fr ? napoleon(c) : wellington(c), [BOMB]: powder, [FLAG]: standard };
-const SIZE = WW2 ? SIZE44 : CLANS ? SIZE97 : { 0: .8, [SPY]: .78, [SCOUT]: .8, [MINER]: .84, [SERGEANT]: .84, [LIEUTENANT]: .84, [CAPTAIN]: .85, [MAJOR]: .85, [COLONEL]: .8, [GENERAL]: .9, [MARSHAL]: .95, [BOMB]: .86, [FLAG]: .74 };
-export const TITLE = WW2 ? TITLE44 : CLANS ? TITLE97 : ['Unknown', 'Spy', 'Skirmisher', 'Sapper', 'Sergeant', 'Lieutenant', 'Captain', 'Major', 'Colonel', 'General', 'Marshal', 'Powder mine', 'Flag'];
-export const WHO = WW2 || CLANS ? WHO44 : { 1: { [SPY]: 'The Emperor’s spy', [SCOUT]: 'Voltigeur', [MINER]: 'Sapeur of the Guard', [SERGEANT]: 'Sergeant of the line', [LIEUTENANT]: 'Lieutenant of fusiliers', [CAPTAIN]: 'Captain of grenadiers', [MAJOR]: 'Chef de bataillon', [COLONEL]: 'Colonel of cuirassiers', [GENERAL]: 'Ney', [MARSHAL]: 'Napoleon', [BOMB]: 'Powder kegs', [FLAG]: 'The Eagle' }, [-1]: { [SPY]: 'The Duchess’s spy', [SCOUT]: 'Rifleman of the 95th', [MINER]: 'Pioneer', [SERGEANT]: 'Colour sergeant', [LIEUTENANT]: 'Ensign and lieutenant', [CAPTAIN]: 'Captain of the Foot Guards', [MAJOR]: 'Brigade major', [COLONEL]: 'Colonel of the Scots Greys', [GENERAL]: 'Picton', [MARSHAL]: 'Wellington', [BOMB]: 'Powder kegs', [FLAG]: 'The King’s Colour' } };
+const MAKE = OWN ? of({ 1297: MAKE97, 30: MAKE30, 2150: MAKE21 }) : WW2 ? MAKE44 : { 0: stranger, [SPY]: spy, [SCOUT]: skirmisher, [MINER]: sapper, [SERGEANT]: sergeant, [LIEUTENANT]: lieutenant, [CAPTAIN]: captain, [MAJOR]: major, [COLONEL]: rider, [GENERAL]: general, [MARSHAL]: c => c.fr ? napoleon(c) : wellington(c), [BOMB]: powder, [FLAG]: standard };
+const SIZE = OWN ? of({ 1297: SIZE97, 30: SIZE30, 2150: SIZE21 }) : WW2 ? SIZE44 : { 0: .8, [SPY]: .78, [SCOUT]: .8, [MINER]: .84, [SERGEANT]: .84, [LIEUTENANT]: .84, [CAPTAIN]: .85, [MAJOR]: .85, [COLONEL]: .8, [GENERAL]: .9, [MARSHAL]: .95, [BOMB]: .86, [FLAG]: .74 };
+export const TITLE = OWN ? of({ 1297: TITLE97, 30: TITLE30, 2150: TITLE21 }) : WW2 ? TITLE44 : ['Unknown', 'Spy', 'Skirmisher', 'Sapper', 'Sergeant', 'Lieutenant', 'Captain', 'Major', 'Colonel', 'General', 'Marshal', 'Powder mine', 'Flag'];
+export const WHO = WW2 || OWN ? WHO44 : { 1: { [SPY]: 'The Emperor’s spy', [SCOUT]: 'Voltigeur', [MINER]: 'Sapeur of the Guard', [SERGEANT]: 'Sergeant of the line', [LIEUTENANT]: 'Lieutenant of fusiliers', [CAPTAIN]: 'Captain of grenadiers', [MAJOR]: 'Chef de bataillon', [COLONEL]: 'Colonel of cuirassiers', [GENERAL]: 'Ney', [MARSHAL]: 'Napoleon', [BOMB]: 'Powder kegs', [FLAG]: 'The Eagle' }, [-1]: { [SPY]: 'The Duchess’s spy', [SCOUT]: 'Rifleman of the 95th', [MINER]: 'Pioneer', [SERGEANT]: 'Colour sergeant', [LIEUTENANT]: 'Ensign and lieutenant', [CAPTAIN]: 'Captain of the Foot Guards', [MAJOR]: 'Brigade major', [COLONEL]: 'Colonel of the Scots Greys', [GENERAL]: 'Picton', [MARSHAL]: 'Wellington', [BOMB]: 'Powder kegs', [FLAG]: 'The King’s Colour' } };
 // The two armies' colours, and who rides or drives rather than walks.
-export const TEAM = WW2 ? TEAM44 : CLANS ? TEAM97 : { 1: FR, [-1]: UK };
+export const TEAM = OWN ? of({ 1297: TEAM97, 30: TEAM30, 2150: TEAM21 }) : WW2 ? TEAM44 : { 1: FR, [-1]: UK };
 export const VEHICLE = WW2 ? { [SCOUT]: 'bike', [MAJOR]: 'jeep', [COLONEL]: 'tank' } : {};
-export const SIDE = WW2 || CLANS ? SIDE44 : { 1: 'The French', [-1]: 'The British' };
+export const SIDE = WW2 || OWN ? SIDE44 : { 1: 'The French', [-1]: 'The British' };
 
 const kits = {}, built = {};
 export function model(side, rank) {

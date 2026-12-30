@@ -5,6 +5,7 @@ import { Kit, rand, detail, FINISH } from './kit.js';
 import { World, sky, groundAt, noise, NOISE, paintLand } from './world.js';
 import { canvasTexture } from './board.js';
 import { SUN, TOD, TOD_GLSL } from './light.js';
+import { CLANS } from './era.js';
 import { SCOT, ENG, SETT, cross as CROSS, LIONS, banner, rod, spear, arrow } from '../../scots/dress.js';
 import { scotsRider, englishKnight, piper, herald, drummer } from '../../scots/men.js';
 import { tiny, trebuchet, stake } from '../../scots/engines.js';
@@ -54,7 +55,7 @@ const pole = (f, w = .86, h = .56, H = 2.3) => { const k = new Kit(); rod(k, 'cl
 export const sling = k => k < .42 ? (k / .42) ** 2 * 2.45 : 2.45 * Math.max(0, 1 - (k - .8) / 3.2) + (k < 1.5 ? sin((k - .42) * 9) * .2 * Math.max(0, 1.5 - k) : 0);
 
 // So much mail and so many helmets: beaten iron of 1297 shines less than the brass of later wars.
-FINISH.metal.roughness = .4; FINISH.metal.envMapIntensity = .7;
+if (CLANS) { FINISH.metal.roughness = .4; FINISH.metal.envMapIntensity = .7; }
 export class ClanWorld extends World {
   build(scene) {
     this.fog = new THREE.FogExp2('#8d7176', .0125); this.sky = highlands(); scene.add(this.sky);

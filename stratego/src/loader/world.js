@@ -1,2 +1,2 @@
 // Which war is about to load, before anything else runs, so the loader shows the right picture. Same rule as era.js.
-try { const w = JSON.parse(localStorage.getItem('hiddenhand:era')), place = { 1815: 'Waterloo', 1297: 'Stirling Bridge' }[w]; if (place) { document.documentElement.dataset.world = w; document.querySelector('#loading p').textContent = `The sun is coming up over ${place}…`; } } catch (e) { /* no saved settings */ }
+try { const w = JSON.parse(localStorage.getItem('hiddenhand:era')), place = { 1815: 'Waterloo', 1297: 'Stirling Bridge', 30: 'the Nile', 2150: 'Mars' }[w]; if (place) { document.documentElement.dataset.world = w; document.querySelector('#loading p').textContent = `The sun is coming up over ${place}…`; } } catch (e) { /* no saved settings */ }

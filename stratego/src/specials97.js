@@ -15,11 +15,11 @@ export const ICON97 = {
 };
 let ball; export const shot97 = () => { ball ||= fireStone(); const g = new THREE.Group(), m = new THREE.Mesh(ball.geometry, ball.material); m.scale.setScalar(1.5); m.castShadow = true; g.add(m); return g; };
 let bird; const falcon = s => (bird ||= rigged(eagle(['#55657a', '#2f3b49', '#6d7e93', '#2b3440', '#f1e8d6'])))(s);
-const flap = (g, a) => { g.userData.l.wingL.rotation.z = -a; g.userData.l.wingR.rotation.z = a; };
+export const flap = (g, a) => { g.userData.l.wingL.rotation.z = -a; g.userData.l.wingR.rotation.z = a; };
 
 // It rises from its own side, sails once round over the enemy, stoops on the one it has seen, and is gone.
-export async function hawk({ stage, world, sound }, p, side) {
-  const g = falcon(.92), c = new THREE.CatmullRomCurve3([V(p.x * .2 + 2.6, .9, side * 7.2), V(3.6, 2.3, side * 2), V(1.2, 2.7, -side * 2.9), V(-3.3, 2.6, -side * 2.4), V(-2.2, 2.5, side * .6), V(p.x * .7, 2.2, p.z + side * 1.5), V(p.x, .95, p.z), V(p.x + 1.4, 2.0, p.z - side * 2.2), V(p.x * .6 + 4.4, 4.4, p.z - side * 7)], false, 'centripetal'); world.scene.add(g); let cried = 0;
+export async function hawk({ stage, world, sound }, p, side, make = falcon) {
+  const g = make(.92), c = new THREE.CatmullRomCurve3([V(p.x * .2 + 2.6, .9, side * 7.2), V(3.6, 2.3, side * 2), V(1.2, 2.7, -side * 2.9), V(-3.3, 2.6, -side * 2.4), V(-2.2, 2.5, side * .6), V(p.x * .7, 2.2, p.z + side * 1.5), V(p.x, .95, p.z), V(p.x + 1.4, 2.0, p.z - side * 2.2), V(p.x * .6 + 4.4, 4.4, p.z - side * 7)], false, 'centripetal'); world.scene.add(g); let cried = 0;
   await stage.tween(2.7, t => {
     const u = t; c.getPointAt(u, g.position); const d = c.getTangentAt(u), e = c.getTangentAt(Math.min(1, u + .02)), turn = d.x * e.z - d.z * e.x, dive = u > .56 && u < .72; g.rotation.y = Math.atan2(d.x, d.z); g.rotation.x = -Math.asin(THREE.MathUtils.clamp(d.y, -1, 1)) * .8; g.rotation.z = THREE.MathUtils.clamp(turn * 9, -.9, .9);
     flap(g, dive ? 1.15 : u < .12 || u > .72 ? sin(t * 95) * .75 : .12 + sin(t * 26) * .12); if (!cried && u > .6) { cried = 1; sound.play('falcon', .8); }

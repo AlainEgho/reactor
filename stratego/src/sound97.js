@@ -1,6 +1,6 @@
 // Scotland, 1297: bagpipes, war horns, longbows and very large engines. No powder: nothing here goes bang.
 // sound.js lends its tools (S); what comes back replaces the sounds of the other two wars.
-export function clans(S) {
+export function clans(S, lend = {}) { // lend: what sound30.js borrows
 const { tone, hiss, noiseHit, drop, hoof, clash, brass, whinny, cheer, hz } = S;
 function call(ctx, dest, t, { len, pitch, mouth, vol, breath, air = 1200, growl = 0 }) {
   const body = ctx.createGain(), end = t + len; body.gain.setValueAtTime(0, t); body.gain.linearRampToValueAtTime(vol, t + Math.min(.02, len * .15)); body.gain.setValueAtTime(vol, t + len * .4); body.gain.exponentialRampToValueAtTime(.001, end); body.connect(dest);
@@ -50,5 +50,5 @@ const PLAY = {
   alarm: (t, side) => { for (const [d, l] of [[0, 1.5], [1.75, 2.2]]) for (const [n, v] of side < 0 ? [['A3', .16], ['E4', .1]] : [['D3', .2], ['D4', .1]]) brass(n, t + d, l, v); for (let i = 0; i < 9; i++) { tone(1320, t + .2 + i * .42, .5, .05); tone(1990, t + .2 + i * .42, .3, .025); tone(660, t + .2 + i * .42, .6, .04); } }, // a war horn, and somebody beating the bell
   radar: t => { PLAY.falcon(t, .9); PLAY.falcon(t + .8, .5); noiseHit(t + .2, 1.4, .1, 'bandpass', 500, 1300, .8, S.out, .6); }, missile: t => { PLAY.creak(t, .8); PLAY.fling(t + .3, 1); PLAY.comet(t + .5, 1.3); },
 };
-return PLAY;
+Object.assign(lend, { call, chant, pluck, lvl, VOWEL }); return PLAY;
 }

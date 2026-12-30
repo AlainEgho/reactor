@@ -1,6 +1,6 @@
 // The armies of 1944 and their guests: who they are, what they wear, which flag they carry and what they sound like. Nothing is drawn here.
 // Any two of them can meet. Side 1 always wears blue bands and side -1 red ones, so whoever fights, one look tells them apart.
-import { CLANS } from './era.js';
+import { of } from './era.js';
 import { SPY, SCOUT, MINER, SERGEANT, LIEUTENANT, CAPTAIN, MAJOR, COLONEL, GENERAL, MARSHAL, BOMB, FLAG } from './engine.js';
 
 const who = (spy, scout, miner, sergeant, lieutenant, captain, major, colonel, general, marshal, bomb, flag) => ({ [SPY]: spy, [SCOUT]: scout, [MINER]: miner, [SERGEANT]: sergeant, [LIEUTENANT]: lieutenant, [CAPTAIN]: captain, [MAJOR]: major, [COLONEL]: colonel, [GENERAL]: general, [MARSHAL]: marshal, [BOMB]: bomb, [FLAG]: flag });
@@ -56,10 +56,26 @@ const CLANSMEN = {
     who: who('The friar who is no friar', 'King’s messenger', 'Miner of the Forest of Dean', 'Man-at-arms', 'Longbowman', 'Captain of the castle guard', 'Knight on foot', 'Knight of the king', 'Earl de Warenne', 'Edward Longshanks', 'Pitch, straw and stakes', 'The three lions') },
 };
 
+// The Nile in the last years of the pharaohs: Cleopatra's Egypt against the Rome of Caesar. How they look is in figures30.js.
+const NILOTS = {
+  1: { key: 'eg', name: 'The Egyptians', adj: 'Egyptian', lang: 'el', cry: 'Στα όπλα! Στα όπλα!', say: 'Eis ta hopla! To arms!', plane: ['bomber', 'dakota'],
+    who: who('The charmer of snakes', 'Trumpeter of the palace', 'Mason of the tombs', 'Spearman of Memphis', 'Bowman of Nubia', 'Captain of the Medjay', 'Servant of Sobek', 'War chariot', 'Young Pharaoh Caesarion', 'Cleopatra', 'A jar full of asps', 'The Eye of Horus') },
+  [-1]: { key: 'rm', name: 'The Romans', adj: 'Roman', lang: 'it', cry: 'Ad arma! Ad arma!', say: 'Ad arma! To arms!', plane: ['bomber', 'dakota'],
+    who: who('A senator and friend', 'Horn blower of the legion', 'Sapper of the Tenth', 'Legionary', 'Syrian archer', 'Centurion', 'Gladiator from Capua', 'Horseman in a silver mask', 'Agrippa', 'Julius Caesar', 'Stakes, iron thorns and fire', 'The eagle of the legion') },
+};
+
+// Mars, 2150: the robots who built the base, and those who came to look at it. How they look is in figures21.js.
+const MARTIANS = {
+  1: { key: 'bo', name: 'The Robots', adj: 'Robot', lang: 'en', cry: 'Alert! Alert!', say: 'Alert! Alert!', plane: ['bomber', 'dakota'],
+    who: who('An agent in a raincoat', 'Iso', 'Drill robot of the deep mine', 'Trooper with a blaster', 'Trooper with a rail rifle', 'Captain with a sword of light', 'Breaker from the building site', 'Lancer on a steel horse', 'Nova', 'Prime', 'An energy mine', 'The reactor core') },
+  [-1]: { key: 'al', name: 'The Aliens', adj: 'Alien', lang: 'en', cry: 'Zib zorr! Zib zorr!', say: 'Zib zorr! To the hive!', plane: ['bomber', 'dakota'],
+    who: who('A visitor on holiday', 'Skitter, who is mostly legs', 'Digger with four thoughts at once', 'Grey with a ray gun', 'Watcher with a crystal staff', 'Captain with blades of bone', 'Brute with four arms', 'Rider on a beast of the dunes', 'The Hive Queen', 'The Overlord', 'A plant with an appetite', 'The crystal of their star') },
+};
+
 // Who is fighting: two different armies, the first to move first. The Allies and the Germans unless somebody chose otherwise.
 export const pairOf = p => Array.isArray(p) && p.length === 2 && p[0] !== p[1] && p.every(k => Object.hasOwn(ARMIES, k)) ? [...p] : ['us', 'ge'];
 let saved = null; try { saved = JSON.parse(localStorage.getItem('hiddenhand:armies')); } catch { /* no saved settings */ }
-export const PAIR = pairOf(saved), ARMY = CLANS ? CLANSMEN : { 1: ARMIES[PAIR[0]], [-1]: ARMIES[PAIR[1]] };
+export const PAIR = pairOf(saved), ARMY = of({ 1297: CLANSMEN, 30: NILOTS, 2150: MARTIANS }) || { 1: ARMIES[PAIR[0]], [-1]: ARMIES[PAIR[1]] };
 const BAND = { 1: { facing: '#2f74ea', base: '#2f62cc' }, [-1]: { facing: '#e0343a', base: '#cf2a2c' } };
 export const dressed = (key, side) => ({ ...ARMIES[key].team, ...BAND[side], key });
 export const TEAM44 = { 1: dressed(PAIR[0], 1), [-1]: dressed(PAIR[1], -1) };

@@ -5,6 +5,8 @@
 // No party songs: those are banned in Germany and Austria, and the game is for everybody.
 import { ARMY } from './armies.js';
 import { SONGS97, STYLE97 } from './songs97.js';
+import { SONGS30, STYLE30 } from './songs30.js';
+import { SONGS21, STYLE21 } from './songs21.js';
 // notes: name and beats, r is a rest; pick: beats before the first full bar; chords: one for every `span` beats.
 export const SONGS = [
   { army: 'us', name: 'Yankee Doodle', beat: 0.4, span: 2, pick: 0,
@@ -63,10 +65,12 @@ export const SONGS = [
     notes: 'A4 2 A#4 .5 A4 .5 G4 1 A4 3 r 1 F4 1 G4 .5 A4 .5 G4 1 F4 1 E4 3 r 1 F4 1 G4 .5 A4 .5 A#4 1.5 A4 .5 G4 .5 A4 .5 G4 .5 F4 .5 E4 2 F4 .5 E4 .5 D4 1 E4 .5 F4 .5 E4 1 D4 3 r 1',
     chords: 'Dm Gm Dm Dm Dm Gm A A Dm Gm Gm A Dm A Dm Dm' },
   ...SONGS97, // Scotland, 1297
+  ...SONGS30, // Egypt and Rome, 30 BC
+  ...SONGS21, // Mars, 2150
 ];
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], midi = n => NAMES.indexOf(n.slice(0, -1)) + 12 * (+n.slice(-1) + 1), hz = m => 440 * 2 ** ((m - 69) / 12);
-const near = (m, lo) => { while (m < lo) m += 12; while (m >= lo + 12) m -= 12; return m; };
+export const near = (m, lo) => { while (m < lo) m += 12; while (m >= lo + 12) m -= 12; return m; };
 
 // The players. Each takes the audio context, where to play, a pitch, a time, a length and a volume.
 function env(ac, to, t, len, vol, rise, hold = .75) { const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + rise); g.gain.setValueAtTime(vol * .85, t + Math.max(rise, len * hold)); g.gain.linearRampToValueAtTime(0, t + len + .06); g.connect(to); return g; }
@@ -80,18 +84,18 @@ function choir(ac, to, m, t, len, vol) { const g = env(ac, to, t, len, vol, .07,
 
 // ---------- The instruments of the guests ----------
 let grain; // one second of noise, for everything that rattles or breathes
-function hit(ac, to, t, len, vol, type, f, q = .8) { if (!grain || grain.sampleRate !== ac.sampleRate) { grain = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = grain.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = grain; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0004, t + len); s.connect(b); b.connect(g); g.connect(to); s.start(t, Math.random() * .4, len + .02); }
-function skin(ac, to, t, f, len, vol) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f * 1.7, t); o.frequency.exponentialRampToValueAtTime(f, t + .05); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t + len); o.connect(g); g.connect(to); o.start(t); o.stop(t + len + .02); }
+export function hit(ac, to, t, len, vol, type, f, q = .8) { if (!grain || grain.sampleRate !== ac.sampleRate) { grain = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = grain.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = grain; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0004, t + len); s.connect(b); b.connect(g); g.connect(to); s.start(t, Math.random() * .4, len + .02); }
+export function skin(ac, to, t, f, len, vol) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f * 1.7, t); o.frequency.exponentialRampToValueAtTime(f, t + .05); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t + len); o.connect(g); g.connect(to); o.start(t); o.stop(t + len + .02); }
 // A plucked string: koto, balalaika or oud, bright at first and dark soon after.
-function pluck(ac, to, m, t, len, vol, bright = 6) { const f = hz(m), l = ac.createBiquadFilter(), g = ac.createGain(); l.type = 'lowpass'; l.frequency.setValueAtTime(f * bright, t); l.frequency.exponentialRampToValueAtTime(f * 1.3, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .004); g.gain.exponentialRampToValueAtTime(.0004, t + len); l.connect(g); g.connect(to); for (const [k, type] of [[1, 'sawtooth'], [1.003, 'triangle']]) { const o = ac.createOscillator(); o.type = type; o.frequency.value = f * k; o.connect(l); o.start(t); o.stop(t + len + .02); } }
+export function pluck(ac, to, m, t, len, vol, bright = 6) { const f = hz(m), l = ac.createBiquadFilter(), g = ac.createGain(); l.type = 'lowpass'; l.frequency.setValueAtTime(f * bright, t); l.frequency.exponentialRampToValueAtTime(f * 1.3, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .004); g.gain.exponentialRampToValueAtTime(.0004, t + len); l.connect(g); g.connect(to); for (const [k, type] of [[1, 'sawtooth'], [1.003, 'triangle']]) { const o = ac.createOscillator(); o.type = type; o.frequency.value = f * k; o.connect(l); o.start(t); o.stop(t + len + .02); } }
 // A reed: the loud zurna or the warm duduk, sliding into the note from just below.
-function reed(ac, to, m, t, len, vol, { cut = 3, q = 1, wave = 'sawtooth', shake = .011, rate = 5.2, slide = .97 } = {}) { const f = hz(m), g = env(ac, to, t, len, vol, .035, .85), l = ac.createBiquadFilter(), v = ac.createOscillator(), d = ac.createGain(); l.type = 'lowpass'; l.Q.value = q; l.frequency.value = f * cut; l.connect(g); v.frequency.value = rate; d.gain.setValueAtTime(0, t); d.gain.linearRampToValueAtTime(f * shake, t + Math.min(.35, len)); v.connect(d); v.start(t); v.stop(t + len + .1); for (const k of [1, 1.004]) { const o = ac.createOscillator(); o.type = wave; o.frequency.setValueAtTime(f * k * slide, t); o.frequency.linearRampToValueAtTime(f * k, t + .05); d.connect(o.frequency); o.connect(l); o.start(t); o.stop(t + len + .1); } }
+export function reed(ac, to, m, t, len, vol, { cut = 3, q = 1, wave = 'sawtooth', shake = .011, rate = 5.2, slide = .97 } = {}) { const f = hz(m), g = env(ac, to, t, len, vol, .035, .85), l = ac.createBiquadFilter(), v = ac.createOscillator(), d = ac.createGain(); l.type = 'lowpass'; l.Q.value = q; l.frequency.value = f * cut; l.connect(g); v.frequency.value = rate; d.gain.setValueAtTime(0, t); d.gain.linearRampToValueAtTime(f * shake, t + Math.min(.35, len)); v.connect(d); v.start(t); v.stop(t + len + .1); for (const k of [1, 1.004]) { const o = ac.createOscillator(); o.type = wave; o.frequency.setValueAtTime(f * k * slide, t); o.frequency.linearRampToValueAtTime(f * k, t + .05); d.connect(o.frequency); o.connect(l); o.start(t); o.stop(t + len + .1); } }
 const breath = (ac, to, m, t, len, vol) => { fife(ac, to, m, t, len, vol); hit(ac, to, t, Math.min(len, .4), vol * .5, 'bandpass', hz(m) * 2, 4); }; // a bamboo flute: the note and the wind in it
-const dum = (ac, to, t, v = .5) => skin(ac, to, t, 82, .26, v), tek = (ac, to, t, v = .2) => { hit(ac, to, t, .06, v, 'bandpass', 3100, 1.4); skin(ac, to, t, 330, .05, v * .5); };
+export const dum = (ac, to, t, v = .5) => skin(ac, to, t, 82, .26, v),tek = (ac, to, t, v = .2) => { hit(ac, to, t, .06, v, 'bandpass', 3100, 1.4); skin(ac, to, t, 330, .05, v * .5); };
 // A pattern of strokes over two bars of chords: D low, t high, - nothing, one letter for each half beat (or each beat in six-eight).
-const beatOn = ({ ac, to, list, at, beat, span, i, last }, text, low = .5, high = .2) => { if (last) { list.push([at, t => dum(ac, to, t, low)]); return; } const n = span === 3 ? 3 : 4, step = span === 3 ? beat : beat / 2, k = i * n % text.length; for (let j = 0; j < n; j++) { const c = text[k + j]; if (c === 'D') list.push([at + j * step, t => dum(ac, to, t, low)]); if (c === 't') list.push([at + j * step, t => tek(ac, to, t, high)]); } };
+export const beatOn = ({ ac, to, list, at, beat, span, i, last }, text, low = .5, high = .2) => { if (last) { list.push([at, t => dum(ac, to, t, low)]); return; } const n = span === 3 ? 3 : 4, step = span === 3 ? beat : beat / 2, k = i * n % text.length; for (let j = 0; j < n; j++) { const c = text[k + j]; if (c === 'D') list.push([at + j * step, t => dum(ac, to, t, low)]); if (c === 't') list.push([at + j * step, t => tek(ac, to, t, high)]); } };
 // lead: the tune, note by note. back: everything under it, chord by chord.
-const STYLE = { ...STYLE97,
+const STYLE = { ...STYLE97, ...STYLE30, ...STYLE21,
   jp: { lead: (ac, to, m, t, L, half) => { if (half) breath(ac, to, m + 12, t, L, .11); pluck(ac, to, m, t, Math.max(.7, L * 1.4), half ? .13 : .19, 7); }, // koto, bamboo flute and the big drum
     back: o => { const { ac, to, list, at, beat, root, i, last } = o; list.push([at, t => { pluck(ac, to, near(root, 40), t, 1.3, .16, 4); pluck(ac, to, near(root + 7, 47), t + .05, 1.2, .1, 4); if (i % 2 === 0 || last) { skin(ac, to, t, 58, .7, .55); hit(ac, to, t, .09, .2, 'lowpass', 500); } }]); if (i % 4 === 3 && !last) for (const [d, v] of [[1, .28], [1.5, .4]]) list.push([at + d * beat, t => skin(ac, to, t, 66, .4, v)]); if (i % 2) list.push([at + beat, t => hit(ac, to, t, .05, .12, 'bandpass', 1900, 5)]); } },
   ru: { lead: (ac, to, m, t, L, half) => { for (let u = 0, n = 0; u < Math.max(.05, L); u += .085, n++) pluck(ac, to, m, t + u, .16, n ? .13 : .22, 8); if (half) reed(ac, to, m, t, L, .045, { cut: 4, wave: 'square', shake: .003, slide: 1 }); }, // balalaikas, an accordion and a male choir

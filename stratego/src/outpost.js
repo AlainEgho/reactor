@@ -39,7 +39,7 @@ export class Outposts {
   constructor({ stage, world, sound, height, prey, shout }) {
     Object.assign(this, { stage, world, sound, height, prey, shout, towers: [], teams: {}, power: 0 }); detail(.62);
     for (const side of [1, -1]) {
-      const T = TEAM[side], base = this.tower(T), head = this.lamp(T), man = cast(this.guard(T), ['armL', 'staff']), beam = shaft(), spot = new THREE.SpotLight('#fff3d2', 0, 0, .12, .45, 0); spot.castShadow = false; const ray = laser(); world.scene.add(beam, spot, spot.target, ray.g);
+      const T = TEAM[side], base = this.tower(T), head = this.lamp(T, world), man = cast(this.guard(T), ['armL', 'staff']), beam = shaft(), spot = new THREE.SpotLight('#fff3d2', 0, 0, .12, .45, 0); spot.castShadow = false; const ray = laser(); world.scene.add(beam, spot, spot.target, ray.g);
       const own = [-1, 1].map(x => { const g = new THREE.Group(), b = base.clone(), l = new THREE.Mesh(head.geometry, head.material), m = man(), yaw = Math.atan2(-x * 5, -side * 9); b.castShadow = b.receiveShadow = true; b.rotation.y = side > 0 ? PI : 0; l.position.copy(LAMP); l.rotation.order = 'YXZ'; m.scale.setScalar(.8); g.add(b, l, m); g.position.set(x * 6.35, 0, side * 4.65); world.scene.add(g); const w = { g, l, m, side, yaw, rest: yaw, pitch: .2, o: x * 2 + side }; this.towers.push(w); return w; });
       this.teams[side] = { side, own, up: own[side > 0 ? 1 : 0], beam, spot, ray, k: 0, p: V(0, 0, -side * 3), a: V(0, 0, -side * 3), b: V(0, 0, -side * 3), t: 1, T: 1, stay: any(0, 1.5), shift: any(14, 22), alarm: 0, mark: null, tint: WHITE.clone() };
     }

@@ -1,6 +1,8 @@
 // All sound is made in the browser, so there is nothing to download. The tunes are traditional and out of copyright.
-import { WW2, CLANS, LIVE } from './era.js';
+import { WW2, LIVE, of } from './era.js';
 import { clans } from './sound97.js';
+import { nile } from './sound30.js';
+import { mars } from './sound21.js';
 import { Songs, SONGS, score } from './songs.js';
 import { ARMY } from './armies.js';
 let ac, out, musicOut, timer = 0;
@@ -117,6 +119,14 @@ Object.assign(PLAY, {
   drift: t => noiseHit(t, .9, .1, 'bandpass', 500, 900, .8, out, .4),
 });
 PLAY.thunder = t => { const far = .5 + Math.random() * .5; if (far > .8) noiseHit(t, .12, .3, 'highpass', 1500, 500); for (let i = 0; i < 4; i++) noiseHit(t + i * (.25 + Math.random() * .3), 1.6 - i * .2, .5 * far * (1 - i * .17), 'lowpass', 260 - i * 30, 45, .7, out, .06); drop(t, 62, 26, 1.8, .5 * far); };
+// The end of a battle: something very large comes up out of the ground, and rockets go up over it.
+Object.assign(PLAY, {
+  rise: t => { noiseHit(t, 3, .5, 'lowpass', 90, 260, .8, out, 2.2); drop(t, 34, 58, 3, .35); for (let i = 0; i < 14; i++) noiseHit(t + .2 + i * .18 + Math.random() * .1, .14, .1, 'lowpass', 700, 160); },
+  stand: t => { cannonShot(t, .55); for (const [f, d] of [[523.25, 0], [659.25, .07], [783.99, .14], [1046.5, .21]]) tone(f, t + .05 + d, 1.3, .05, 'triangle'); },
+  rocket: (t, len) => { whistle(t, len, 520, 1500 + Math.random() * 500, .022); noiseHit(t, len, .05, 'bandpass', 900, 2600, .8, out, len * .3); },
+  star: (t, size) => { const far = .5 + Math.random() * .3; drop(t, 105, 34, .7, .5 * size * far); noiseHit(t, .06, .22 * far, 'highpass', 1600, 700); noiseHit(t + .01, 1.1, .3 * size * far, 'lowpass', 620, 70); },
+  glitter: t => { for (let i = 0; i < 20; i++) noiseHit(t + Math.random() * .8, .025, .02 + Math.random() * .05, 'highpass', 5200, 3200); },
+});
 let shower = null; const DRUMS = { snare, bass: (t, vol, to) => { drop(t, 92, 46, .24, vol, to); noiseHit(t, .05, vol * .25, 'lowpass', 500, 120, .7, to); } }, songs = LIVE ? new Songs(DRUMS) : null;
 // The first bars of a guest's own tune, for the start and the end of a battle.
 function strain(key, t, from, sec, vol = 2.1) { const song = SONGS.find(s => s.army === key), to = ac.createGain(), q = score(song, ac, to, DRUMS); to.gain.setValueAtTime(vol * .32, t); to.gain.setValueAtTime(vol * .32, t + sec - .5); to.gain.linearRampToValueAtTime(0, t + sec + .4); to.connect(out); for (const [at, f] of q.list) if (at >= from && at < from + sec) f(t + at - from); setTimeout(() => to.disconnect(), (sec + 2) * 1000); return to; }
@@ -125,7 +135,7 @@ if (WW2) {
   PLAY.begin = (t, side) => { if (plain(side)) return begin(t, side); strain(ARMY[side].key, t, 0, 3.4); cheer(t + 1.4, .2); };
   PLAY.win = (t, side) => { if (!plain(side)) { cannonShot(t, .6); strain(ARMY[side].key, t + .5, 0, 9); cheer(t + .9, .28); return; } cannonShot(t, .6); march(ARMY[side].key === 'ge' ? 'joy' : 'yankee', t + .5, ARMY[side].key === 'ge' ? 15 : 28, .8); cheer(t + .9, .28); };
 }
-if (CLANS) Object.assign(PLAY, clans({ get ac() { return ac; }, get out() { return out; }, tone, hiss, noiseHit, drop, hoof, clash, brass, whinny, cheer, hz, strain }));
+const other = of({ 1297: clans, 30: nile, 2150: mars }); if (other) Object.assign(PLAY, other({ get ac() { return ac; }, get out() { return out; }, tone, hiss, noiseHit, drop, hoof, clash, brass, whinny, cheer, hz, strain }));
 export const sound = {
   on: true, music: false, songs, wake() { try { boot(); } catch { /* no audio on this device */ } if (songs && ac && this.music && !songs.on) songs.start(ac, musicOut); },
   play(kind, side = 1) { if (songs && (kind === 'win' || kind === 'lose' || kind === 'sad')) songs.hush(); if (this.on && ac) PLAY[kind]?.(ac.currentTime + .01, side); },

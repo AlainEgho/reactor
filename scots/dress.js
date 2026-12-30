@@ -69,8 +69,8 @@ export function banner(k, [x, y, z], w, h, colour, nx = 36, ny = 24) {
 
 // ---------- Between two points ----------
 const Q = new THREE.Quaternion(), E = new THREE.Euler(), M4 = new THREE.Matrix4();
-const aim = (a, b, side) => { const A = V(...a), d = V(...b).sub(A), h = d.length(); d.normalize(); if (side) { const x = V(...side).addScaledVector(d, -V(...side).dot(d)).normalize(), z = x.clone().cross(d); M4.makeBasis(x, d, z); Q.setFromRotationMatrix(M4); } else Q.setFromUnitVectors(V(0, 1, 0), d); E.setFromQuaternion(Q); return { p: A.addScaledVector(d, h / 2).toArray(), r: [E.x, E.y, E.z], h, d }; };
-export function rod(k, f, col, a, b, r1, r2 = r1, seg = 8) { const o = aim(a, b); k.cyl(f, col, o.p, r2, r1, o.h, { r: o.r, seg }); }
+export const aim = (a, b, side) => { const A = V(...a), d = V(...b).sub(A), h = d.length(); d.normalize(); if (side) { const x = V(...side).addScaledVector(d, -V(...side).dot(d)).normalize(), z = x.clone().cross(d); M4.makeBasis(x, d, z); Q.setFromRotationMatrix(M4); } else Q.setFromUnitVectors(V(0, 1, 0), d); E.setFromQuaternion(Q); return { p: A.addScaledVector(d, h / 2).toArray(), r: [E.x, E.y, E.z], h, d }; };
+export function rod(k, f, col, a, b, r1, r2 = r1, seg = 8, g = 1) { const o = aim(a, b); k.cyl(f, col, o.p, r2, r1, o.h, { r: o.r, seg, g }); }
 // A flat blade from a to b, wide across `side`, thick in the middle and sharp at both edges.
 export function blade(k, a, b, w, th, side, col = STEEL, tip = 0) { const o = aim(a, b, side); k.add('metal', new THREE.CylinderGeometry(tip * w, w, o.h, 4), col, { p: o.p, r: o.r, s: [1, 1, th] }); }
 export const mid = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);

@@ -2,6 +2,7 @@
 // It is night, or day, or the hours pass: then a day lasts five minutes. The weather turns about once a minute; switched off, the sky clears.
 import * as THREE from 'three';
 import { SUN, SUNRISE, TOD } from './light.js';
+import { MARS } from './era.js';
 
 export const DAY = 300;
 const { smoothstep: ss, lerp } = THREE.MathUtils, V = (...a) => new THREE.Vector3(...a), C = s => new THREE.Color(s), any = (a, b) => a + Math.random() * (b - a);
@@ -29,7 +30,7 @@ function drops() {
       float sp = 15. + fract(q.z * 91.7) * 5.; vec3 way = normalize(vec3(.16, -1., .07)), p = position; float y = mod(p.y - t * sp, 16.); p = vec3(p.x + mid.x - (y - 8.) * .16, y - .5, p.z + mid.z - (y - 8.) * .07);
       vec4 A = viewMatrix * vec4(p, 1.), B = viewMatrix * vec4(p - way * (.5 + fract(q.z * 37.3) * .4), 1.); vec3 s = normalize(cross(B.xyz - A.xyz, A.xyz)); vec4 v = mix(A, B, q.y); v.xyz += s * q.x * max(.009, -v.z * .00055);
       a = step(q.z, rain) * smoothstep(3., 10., -v.z) * (1. - q.y * .8); gl_Position = a > 0. ? projectionMatrix * v : vec4(2., 2., 2., 1.); }`,
-    fragmentShader: `varying float a; uniform float night, bolt; void main(){ gl_FragColor = vec4(mix(vec3(.80,.87,.96), vec3(.46,.56,.78), night) + bolt * .5, a * .34); }` }));
+    fragmentShader: `varying float a; uniform float night, bolt; void main(){ gl_FragColor = vec4(${MARS ? 'mix(vec3(.66,.95,.32), vec3(.50,1.0,.20), night) + bolt * .4, a * .5' : 'mix(vec3(.80,.87,.96), vec3(.46,.56,.78), night) + bolt * .5, a * .34'}); }` }));
   m.frustumCulled = false; m.renderOrder = 6; m.visible = false; return m;
 }
 function splashes() { // where the drops land: small rings, each time somewhere else
@@ -37,7 +38,7 @@ function splashes() { // where the drops land: small rings, each time somewhere 
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, uniforms: { t: { value: 0 }, rain: TOD.rain, night: TOD.night },
     vertexShader: `#include <hills>
 attribute float r; uniform float t, rain; varying vec2 q; varying float a; float h(float x){ return fract(sin(x * 127.1) * 43758.5453); } void main(){ q = uv * 2. - 1.; float k = t * (2.2 + h(r) * 1.2) + h(r + 3.) * 9., n = floor(k), u = fract(k); vec2 p = vec2(h(r * 7. + n * .173), h(r * 13. + n * .311)) * 12.6 - 6.3; a = step(h(r + 5.), rain) * (1. - u) * .55; gl_Position = projectionMatrix * viewMatrix * lift(vec4(position * (.05 + u * .2) + vec3(p.x, .03, p.y), 1.)); }`,
-    fragmentShader: `varying vec2 q; varying float a; uniform float night; void main(){ float d = length(q); gl_FragColor = vec4(mix(vec3(.85,.9,.96), vec3(.5,.6,.8), night), a * smoothstep(.55, .8, d) * smoothstep(1., .85, d)); }` }));
+    fragmentShader: `varying vec2 q; varying float a; uniform float night; void main(){ float d = length(q); gl_FragColor = vec4(${MARS ? 'mix(vec3(.72,1.,.40), vec3(.5,1.,.25), night)' : 'mix(vec3(.85,.9,.96), vec3(.5,.6,.8), night)'}, a * smoothstep(.55, .8, d) * smoothstep(1., .85, d)); }` }));
   m.frustumCulled = false; m.renderOrder = 2; m.visible = false; return m;
 }
 
@@ -53,10 +54,15 @@ export class Weather {
     // The hours run ahead to the one that was asked for; when they are to pass by themselves, to just before the next change.
     const h = this.hour, to = FIXED[on] ?? (h > .44 && h < .91 ? .9 : .43); if (quick && !this.calm) this.goal = to; else { this.hour = FIXED[on] ?? 0; this.goal = null; }
   }
+  // For the end of a battle: the clouds go, the hours run on to the night and stay there. Afterwards it is what it was.
+  gala(on) {
+    if (on === !!this.party) return; if (on) { this.party = { hour: this.hour }; if (this.part().night > .95) this.goal = null; else if (this.calm) this.hour = FIXED.night; else this.goal = FIXED.night; return; }
+    const to = FIXED[this.on.time] ?? this.party.hour; this.party = null; if (this.calm) this.hour = to; else this.goal = to;
+  }
   turn(kind) { const K = KIND[kind]; this.kind = kind; this.left = any(...K.sec); this.next = any(4, 7); }
   update(dt, { quiet } = {}) {
-    this.t += dt; const n = this.now, ease = 1 - Math.exp(-dt * .38), W = this.on.weather;
-    if (this.goal !== null) { const left = (this.goal - this.hour + 1) % 1, step = dt * .2; if (step >= left) { this.hour = this.goal; this.goal = null; } else this.hour = (this.hour + step) % 1; } else if (this.on.time === 'live') this.hour = (this.hour + dt / DAY) % 1;
+    this.t += dt; const n = this.now, ease = 1 - Math.exp(-dt * .38), W = this.on.weather && !this.party;
+    if (this.goal !== null) { const left = (this.goal - this.hour + 1) % 1, step = dt * (this.party ? .3 : .2); if (step >= left) { this.hour = this.goal; this.goal = null; } else this.hour = (this.hour + step) % 1; } else if (this.on.time === 'live' && !this.party) this.hour = (this.hour + dt / DAY) % 1;
     if (W && (this.left -= dt) < 0) { const q = KIND[this.kind].next; this.turn(q[Math.floor(Math.random() * q.length)]); }
     const K = KIND[W ? this.kind : 'clear'], quick = W ? ease : 1 - Math.exp(-dt * 1.6); for (const k of ['over', 'mist', 'bolts']) n[k] += (K[k] - n[k]) * quick; n.rain += ((n.over > .5 || !K.rain ? K.rain : 0) - n.rain) * quick; for (const k in n) if (n[k] < .003) n[k] = 0;
     this.wet += (Math.min(1, n.rain * 1.6) - this.wet) * (1 - Math.exp(-dt * (n.rain > .05 ? .25 : W ? .05 : 1))); if (this.wet < .003) this.wet = 0;
@@ -71,6 +77,7 @@ export class Weather {
   apply() {
     const { world: W, stage: S, now: n, mix: m } = this, w = this.part(), keys = Object.keys(w); this.parts = w;
     for (const k of Object.keys(LOOK.dawn)) { if (m[k].clone) { m[k][m[k].isColor ? 'setRGB' : 'set'](0, 0, 0); for (const p of keys) if (w[p]) m[k].isColor ? (m[k].r += LOOK[p][k].r * w[p], m[k].g += LOOK[p][k].g * w[p], m[k].b += LOOK[p][k].b * w[p]) : m[k].addScaledVector(LOOK[p][k], w[p]); } else m[k] = keys.reduce((a, p) => a + LOOK[p][k] * w[p], 0); }
+    W.tone?.(m); // another country, another light
     // The sun rises where the picture was drawn, climbs over the field and goes down on the other side.
     const a = lerp(.1506, Math.PI + .02, Math.min(1, this.hour / .6)) + (this.hour > .6 ? (this.hour - .6) / .4 * (Math.PI + .13) : 0), s = Math.sin(a), tilt = .5 * Math.max(0, s - .15); this.dir.set(SUNRISE.x * Math.cos(a) / .9887 - SUNRISE.z * tilt, s, SUNRISE.z * Math.cos(a) / .9887 + SUNRISE.x * tilt); SUN.copy(this.dir); if (SUN.lengthSq() < .01) SUN.set(0, 1, .1); SUN.normalize();
     // veil: held in the hand and seen from above, the field is far away and fog would lie over all of it; so there is none.

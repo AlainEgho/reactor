@@ -15,7 +15,7 @@ import { tiny, trebuchet, springald, bolt } from '../../scots/engines.js';
 
 const PI = Math.PI, TAU = PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z), any = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp, soft = t => t * t * (3 - 2 * t), step = (t, a, b) => soft(clamp((t - a) / (b - a), 0, 1)), sin = Math.sin, cos = Math.cos;
 const FIRE = ['#fff2c0', '#ffb347', '#ff7a2a'], TURF = ['#6b5236', '#7f9a4a', '#4d3a26'], WOODS = ['#8a5b34', '#7b4f2c', '#96673d', '#6f4627'], CHAR = ['#2a2420', '#38302a', '#4a3d31', '#1f1b19'];
-const plain = k => { for (const f of ['metal', 'glaze']) { k.parts.cloth.push(...k.parts[f]); k.parts[f] = []; } return k; }; // fewer finishes, fewer things to draw
+export const plain = k => { for (const f of ['metal', 'glaze']) { k.parts.cloth.push(...k.parts[f]); k.parts[f] = []; } return k; }; // fewer finishes, fewer things to draw
 // A small banner of its own: the wind in the cloth is reckoned from the staff, so the staff must stand at its zero.
 const fly = (m, c, w, h, p) => { const f = new Kit(); banner(f, [0, 0, 0], w, h, c.scot ? CROSS : LIONS, 20, 14); const q = f.mesh(false); q.position.set(...p); m.add(q); return m; };
 const lean = f => { const was = finer(.12), k = f(); finer(was); return k; };
@@ -34,19 +34,28 @@ export class Front97 extends Front {
   raise(world) {
     const made = {}, twin = (kit, keep) => { const f = cast(kit, keep); return () => { const m = f(); m.userData.l = m.userData.limbs; return m; }; };
     for (const [x0, z, side, big] of PLACES) { const x = Math.abs(x0) > 5 ? x0 * 1.045 : x0;
-      const T = TEAM[side], q = made[`${side}${big}`] ||= { engine: rigged(plain(big ? trebuchet(T, { crew: false }) : springald(T)), big ? ['arm', 'stone'] : ['bowL', 'bowR', 'cord', 'slack', 'crank', 'bolt']), fire: twin(lean(() => runner(T)), ['legL', 'legR', 'armL', 'staff']), pull: twin(lean(() => T.scot ? carpenter(T) : digger(T)), ['armL', 'staff', 'head']), pit: pit(T, big) };
+      const T = TEAM[side], q = made[`${side}${big}`] ||= { engine: rigged(plain(this.engine(T, big)), big ? ['arm', 'stone', 'crank'] : ['bowL', 'bowR', 'cord', 'slack', 'crank', 'bolt']), fire: twin(lean(() => this.lighter(T)), ['legL', 'legR', 'armL', 'staff']), pull: twin(lean(() => this.hand(T)), ['armL', 'staff', 'head']), pit: this.pit(T, big) };
       const root = new THREE.Group(), g = new THREE.Group(), base = side > 0 ? PI : 0, engine = q.engine(big ? BIG : SMALL), load = q.fire(), pull = q.pull(), under = q.pit.clone(); for (const m of [load, pull]) m.scale.setScalar(.86); under.receiveShadow = true; under.rotation.y = g.rotation.y = base; g.add(engine, load, pull); root.position.set(x, 0, z); root.add(under, g); world.scene.add(root);
       const gun = { root, g, engine, load, pull, q: null, side, big: !!big, base, yaw: base, t: -1, k: 0, o: this.guns.length * 1.7 }; this.guns.push(gun); this.stir(gun, 0, 0);
     }
-    this.stone = fireStone(); const b = new Kit(); bolt(b, [0, -.42, 0], [0, .42, 0]); this.dart = plain(b).build();
+    this.stone = this.ball(); const b = new Kit(); this.shaft(b); this.dart = plain(b).build();
   }
+  // What stands there and who serves it; another war (sides30.js) puts other things in these places.
+  engine(T, big) { return big ? trebuchet(T, { crew: false }) : springald(T); }
+  lighter(T) { return runner(T); }
+  hand(T) { return T.scot ? carpenter(T) : digger(T); }
+  pit(T, big) { return pit(T, big); }
+  ball() { return fireStone(); }
+  shaft(k) { bolt(k, [0, -.42, 0], [0, .42, 0]); }
+  kick(E, k, w) { E.arm.rotation.x = k ? (k < .8 ? sling(k) : sling(.8 + (k - .8) * 1.34)) : .02 + w * .008; }
+  bend = 1.27;
   fell(g) { super.fell(g); g.k = 0; }
   incoming(p, side, wait, big, then) { const m = this.stone.clone(), b = V(p.x, this.height(p.x, p.z), p.z); m.scale.setScalar(big ? 1.9 : 1.4); m.visible = false; this.world.scene.add(m); this.shells.push({ m, a: V(p.x * .5 + any(-2, 2), 7, p.z - side * 26), b, t: -wait, T: 1.5, peak: 6, size: big ? .95 : .7, big: true, puff: 0, then }); }
   // One lights what is to be thrown, the other knocks out the pin. t: 0 at rest, 2.05 off it goes.
   stir(g, dt, now) {
     const t = Math.max(0, g.goal ? g.t : 0), E = g.engine.userData.l, w = sin(now * 1.4 + g.o); g.g.rotation.y = g.yaw; if (g.k) { g.k += dt; if (g.k > 3.2) g.k = 0; } if (g.goal && g.t > 1.69 && !g.k && !g.fired) g.k = 1e-3; const k = g.k;
-    if (g.big) { E.arm.rotation.x = k ? (k < .8 ? sling(k) : sling(.8 + (k - .8) * 1.34)) : .02 + w * .008; E.stone.visible = k ? k < .36 : t > .95; g.g.position.y = k > .36 && k < 1.2 ? Math.abs(sin((k - .36) * 16)) * .03 * (1.2 - k) : 0; }
-    else { const s = k ? (k < .36 ? 0 : k < .42 ? (k - .36) / .06 : 1 - step(k, 1.4, 3.1)) : 0; E.bowL.rotation.y = 1.27 * s; E.bowR.rotation.y = -1.27 * s; E.cord.visible = s < .05; E.slack.visible = s > .05; E.slack.position.z = E.slack.userData.home[2] - (1 - s) * .5; E.bolt.visible = k ? k < .36 || k > 3 : true; E.crank.rotation.x = k > 1.4 ? -(k - 1.4) * 7 : 0; }
+    if (g.big) { this.kick(E, k, w); E.stone.visible = k ? k < .36 : t > .95; g.g.position.y = k > .36 && k < 1.2 ? Math.abs(sin((k - .36) * 16)) * .03 * (1.2 - k) : 0; }
+    else { const s = k ? (k < .36 ? 0 : k < .42 ? (k - .36) / .06 : 1 - step(k, 1.4, 3.1)) : 0; E.bowL.rotation.y = this.bend * s; E.bowR.rotation.y = -this.bend * s; E.cord.visible = s < .05; E.slack.visible = s > .05; E.slack.position.z = E.slack.userData.home[2] - (1 - s) * .5; E.bolt.visible = k ? k < .36 || k > 3 : true; E.crank.rotation.x = k > 1.4 ? -(k - 1.4) * 7 : 0; }
     const l = g.load.userData.l, p = g.pull.userData.l, go = step(t, .2, .85), back = step(t, 1.15, 1.75), walk = go * (1 - back), stride = (t > .2 && t < .85) || (t > 1.15 && t < 1.75) ? sin(t * 17) : 0, touch = step(t, .85, 1.0) * (1 - step(t, 1.05, 1.2)), out = g.big ? .62 : .55;
     const F = g.big ? -1 : 1; g.load.position.set(F * (-.98 + (.98 - out) * walk), Math.abs(stride) * .03, -.72 + (g.big ? .7 : .5) * walk); g.load.rotation.y = F * (.55 + walk * 1.0) + w * .06 * (1 - walk); l.legL.rotation.x = stride * .7; l.legR.rotation.x = -stride * .7; l.staff.rotation.x = touch * 1.15 + w * .04; l.armL.rotation.x = .75 * (1 - step(t, 1.85, 2.0) * (1 - step(t, 2.9, 3.3)));
     const up = step(t, 1.45, 1.85), hit = step(t, 1.95, 2.05), rest = step(t, 2.7, 3.2), joy = step(t, 2.2, 2.4) * (1 - step(t, 3.0, 3.4)); g.pull.position.set(F * (g.big ? .7 : .82), Math.abs(sin(t * 13)) * .05 * joy, g.big ? .12 : -.34); g.pull.rotation.y = F * -1.35 - w * .08 * (1 - up); p.staff.rotation.x = -1.5 * up * (1 - hit) + .8 * hit * (1 - rest) - .9 * joy * (1 - rest); p.armL.rotation.x = -2.2 * joy; if (p.head) p.head.rotation.x = -.35 * joy;
@@ -91,7 +100,7 @@ export class Outposts97 extends Outposts {
 }
 
 // ---------- What comes out of the sky, and who comes out of the heather ----------
-class Bands { // four Scots and four Englishmen meet beside the board; only one side goes home
+export class Bands { // four Scots and four Englishmen meet beside the board; only one side goes home
   constructor(air) { this.air = air; this.on = null; this.made = {}; this.turn = 1; }
   get busy() { return !!this.on; }
   men(side) { return this.made[side] ||= Array.from({ length: 4 }, (_, i) => { detail(.6); const k = side > 0 ? tiny(SCOT, { arms: i % 2 ? 'axe' : 'spear', hat: ['hair', 'nasal', 'bonnet', 'hair'][i], hair: ['#c4581f', '#6b3a1e', '#3a2a20', '#d9a04a'][i], sett: [SETT.wallace, SETT.hunting, SETT.rose, SETT.brown][i] }) : tiny(TEAM[-1], { arms: i % 2 ? 'sword' : 'spear', hat: ['kettle', 'helm', 'kettle', 'hood'][i] }); detail(1); const m = plain(k).mesh(); m.rotation.order = 'YXZ'; m.visible = false; this.air.world.scene.add(m); return m; }); }
@@ -112,13 +121,14 @@ class Bands { // four Scots and four Englishmen meet beside the board; only one 
 }
 const N = 46;
 export class Air97 extends Air {
-  lift() { this.flying = []; this.storms = []; return new Bands(this); }
+  lift() { this.flying = []; this.storms = []; this.way = { T: 1.25, h: 1, fire: FIRE }; return new Bands(this); } // way: how a volley flies; melt: nothing stays in the ground
   warm() {
     const W = this.world.scene, low = V(0, -30, 0), extra = [this.stone(), this.flight()], men = this.drop.sample(); for (const m of [...extra, ...men]) { m.position.copy(low); m.frustumCulled = false; m.visible = true; } fireball(this.world, this.stage, low, .1); flash(this.c, low, .1); this.scar(low, .1); this.scars[0].m.frustumCulled = false; let n = 0;
     const done = () => { if (++n < 4) return; this.stage.onFrame.splice(this.stage.onFrame.indexOf(done), 1); W.remove(...extra); for (const m of men) { m.visible = false; m.frustumCulled = true; } this.scars[0].m.frustumCulled = true; this.scars[0].t = 99; }; this.stage.onFrame.push(done);
   }
   stone(s = 1) { const m = (this.rock ||= fireStone()).clone(); m.scale.setScalar(s); this.world.scene.add(m); return m; }
-  flight() { const q = this.quill ||= (() => { const k = new Kit(); arrow(k, [0, 0, -.3], [0, 0, .3]); k.ball('glow', '#ff9a2e', [0, 0, .17], .035, [1, 1, 1.6], { g: .9 }); return plain(k).build(); })(), m = new THREE.InstancedMesh(q.geometry, q.materials, N); m.frustumCulled = false; const M = new THREE.Matrix4().makeScale(.001, .001, .001); for (let i = 0; i < N; i++) m.setMatrixAt(i, M); this.world.scene.add(m); return m; }
+  shaft() { const k = new Kit(); arrow(k, [0, 0, -.3], [0, 0, .3]); k.ball('glow', '#ff9a2e', [0, 0, .17], .035, [1, 1, 1.6], { g: .9 }); return k; }
+  flight() { const q = this.quill ||= (() => { return plain(this.shaft()).build(); })(), m = new THREE.InstancedMesh(q.geometry, q.materials, N); m.frustumCulled = false; const M = new THREE.Matrix4().makeScale(.001, .001, .001); for (let i = 0; i < N; i++) m.setMatrixAt(i, M); this.world.scene.add(m); return m; }
   get busy() { return this.flying.length > 0 || this.storms.some(s => s.t < 3); }
   raid(kind = ['arrows', 'stones', 'band', 'stones'][this.turn++ % 4], menu = false) {
     this.count++; const far = menu ? 15 : 10.5, side = Math.random() < .5 ? 1 : -1; if (kind === 'band') { if (this.drop.launch(menu)) return; kind = 'arrows'; }
@@ -140,19 +150,19 @@ export class Air97 extends Air {
     } this.flying = this.flying.filter(f => !f.gone);
     const M = this.M ||= new THREE.Matrix4(), q = this.Q ||= new THREE.Quaternion();
     for (const s of this.storms) {
-      s.t += dt; if (s.still && s.t < 15) continue; let down = 0; s.l.forEach((f, i) => { const u = clamp((s.t - f.o) / 1.25, 0, 1), p = f.a.clone().lerp(f.b, u); p.y += f.h * sin(PI * u); const d = f.b.clone().sub(f.a); d.y += PI * cos(PI * u) * f.h; q.setFromUnitVectors(V(0, 0, 1), d.normalize()); if (u >= 1) { down++; p.y += .2 - step(s.t, 15, 16.5) * .5; if (!f.in) { f.in = true; W.burst(f.b, TURF, 4, .35, 5); if (i % 3 === 0) W.burst(f.b.clone().setY(f.b.y + .15), FIRE, 4, .3, 1); } } const k = u <= 0 ? .001 : 1.35; s.m.setMatrixAt(i, M.compose(p, q, V(k, k, k))); });
-      s.m.instanceMatrix.needsUpdate = true; if (down && !s.heard) { s.heard = true; this.sound.play('arrows', .7); for (const f of s.l.filter((_, i) => i % 12 === 0)) this.hit?.(f.b, .35); } s.still = down === N; if (s.t > 16.6) { s.gone = true; W.scene.remove(s.m); s.m.dispose(); }
+      s.t += dt; if (s.still && s.t < 15 && !this.way.melt) continue; let down = 0; s.l.forEach((f, i) => { const u = clamp((s.t - f.o) / this.way.T, 0, 1), p = f.a.clone().lerp(f.b, u), H = f.h * this.way.h; p.y += H * sin(PI * u); const d = f.b.clone().sub(f.a); d.y += PI * cos(PI * u) * H; q.setFromUnitVectors(V(0, 0, 1), d.normalize()); if (u >= 1) { down++; p.y += .2 - step(s.t, 15, 16.5) * .5; if (!f.in) { f.in = true; W.burst(f.b, TURF, 4, .35, 5); if (this.way.melt || i % 3 === 0) W.burst(f.b.clone().setY(f.b.y + .15), this.way.fire, 4, .3, 1); } } const k = u <= 0 || this.way.melt && u >= 1 ? .001 : 1.35; s.m.setMatrixAt(i, M.compose(p, q, V(k, k, k))); });
+      s.m.instanceMatrix.needsUpdate = true; if (down && !s.heard) { s.heard = true; this.sound.play('arrows', .7); for (const f of s.l.filter((_, i) => i % 12 === 0)) this.hit?.(f.b, .35); } s.still = down === N; if (s.t > (this.way.melt ? 2.5 : 16.6)) { s.gone = true; W.scene.remove(s.m); s.m.dispose(); }
     } this.storms = this.storms.filter(s => !s.gone);
     for (const s of this.scars) { s.t += dt; s.m.material.opacity = .62 * clamp((70 - s.t) / 20, 0, 1); }
   }
 }
 
 // ---------- What is left of them ----------
-function embers(k, n, far) { // charred beams, broken stones, splinters
+export function embers(k, n, far) { // charred beams, broken stones, splinters
   for (let i = 0; i < n; i++) { const a = i * 2.4, r = far * Math.sqrt((i + .5) / n); k.add('cloth', new THREE.IcosahedronGeometry(.1 + (i * 7 % 5) * .03, 0), i % 4 === 3 ? '#77736b' : CHAR[i % 4], { p: [cos(a) * r, .04 + .1 * (1 - r / far), sin(a) * r], r: [a, i, 0], s: [1.3, .7, 1] }); }
   for (let i = 0; i < n * .7; i++) { const a = i * 2.7 + 1, r = far * (.2 + (i * 3 % 8) / 10); k.box('cloth', i % 3 ? '#5a3f29' : '#2b221b', [cos(a) * r, .07 + (i % 3) * .06, sin(a) * r], [.07, .05, .4 + (i % 4) * .14], .006, { r: [(i % 5 - 2) * .16, a * 2.1, (i % 3 - 1) * .3] }); }
 }
-const beam = (k, a, b, r = .045, col = '#3a2c20') => { k.tube('cloth', col, [a, b], r, { sides: 5 }); k.ball('glow', '#ff6a1a', b, r * .8, 1, { g: .5 }); };
+export const beam = (k, a, b, r = .045, col = '#3a2c20') => { k.tube('cloth', col, [a, b], r, { sides: 5 }); k.ball('glow', '#ff6a1a', b, r * .8, 1, { g: .5 }); };
 function engineRuin(c) {
   const k = new Kit(); k.coarse = .3; embers(k, 18, 1.0); for (const [p, r, arc] of [[[.6, .14, .25], [PI / 2 - .3, .2, 0], TAU], [[-.62, .26, -.15], [.25, .7, .2], PI * 1.3]]) { k.ring('cloth', '#3b2a1d', p, .24, .035, { r, seg: 20, arc }); k.ring('cloth', '#4d3a29', p, .06, .035, { r, seg: 10 }); for (let i = 0; i < 4; i++) { const q = V(cos(i * PI / 4) * .23, sin(i * PI / 4) * .23, 0).applyEuler(new THREE.Euler(...r)); rod(k, 'cloth', '#5a3f29', [p[0] - q.x, p[1] - q.y, p[2] - q.z], [p[0] + q.x, p[1] + q.y, p[2] + q.z], .014, .014, 5); } }
   beam(k, [-.3, 0, -.45], [-.12, .86, .1]); beam(k, [.34, 0, -.4], [.16, .6, .05]); beam(k, [-.75, .05, .5], [.45, .3, -.1], .05, '#4a3524'); beam(k, [.1, .1, .55], [.95, .42, .95], .045, '#6b4a2c'); k.box('cloth', '#4a3524', [.05, .18, .1], [.34, .28, .3], .01, { r: [.3, .4, .5] }); for (let i = 0; i < 6; i++) k.add('cloth', new THREE.IcosahedronGeometry(.075, 0), '#8d8a82', { p: [.2 + sin(i * 2.1) * .3, .06, .3 + cos(i * 2.1) * .28], r: [i, i, 0] });

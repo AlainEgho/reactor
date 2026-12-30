@@ -8,7 +8,7 @@ function harmony(notes, span, choice) {
   for (let at = 0; at < total - .01; at += span) { const share = c => { let u = 0, s = c === choice[0] ? .1 : 0; for (const [n, d] of notes) { const o = Math.min(u + d, at + span) - Math.max(u, at); if (o > 0) s += o * [1.2, .8, 1][notesOf(c).indexOf(step(n))] || 0; u += d; } return s; }; out.push([...choice].sort((a, b) => share(b) - share(a))[0]); }
   out[out.length - 1] = choice[0]; return out.join(' ');
 }
-const make = (army, name, tune, span, choice, times = 1) => { const once = tune.notes.trim(), notes = Array(times).fill(once).join(' '); return { army, name, beat: tune.beat, span, pick: 0, notes, chords: harmony(parse(notes), span, choice) }; };
+export const make = (army, name, tune, span, choice, times = 1) => { const once = tune.notes.trim(), notes = Array(times).fill(once).join(' '); return { army, name, beat: tune.beat, span, pick: 0, notes, chords: harmony(parse(notes), span, choice) }; };
 export const SONGS97 = [
   make('sc', 'Scotland the Brave', { ...PIPES.brave, notes: PIPES.brave.notes + ' r 1' }, 2, ['C', 'F', 'G'], 2), make('sc', 'The Gathering of the Glens', PIPES.gathering, 2, ['A', 'G'], 2), make('sc', 'Over the Sea to Skye', PIPES.skye, 3, ['C', 'F', 'G', 'Am']),
   make('en', 'The King’s Procession', COURT.procession, 2, ['Dm', 'C', 'A#', 'F', 'Gm'], 2), make('en', 'May Meadow', COURT.meadow, 3, ['F', 'C', 'A#', 'Dm'], 2),
