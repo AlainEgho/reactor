@@ -1,0 +1,16 @@
+{
+  "name": "golden-gate-rush",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Golden Gate Rush: a 3D rush-hour drive over the bridge from golden hour to neon night, built into one offline HTML file.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@fontsource/barlow-condensed": "^6.0.2",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}

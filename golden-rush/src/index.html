@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Golden Gate Rush</title>
+<meta name="description" content="Rush hour on the bridge. Weave through taxis, lorries and buses while the sun drops into the ocean and the neon comes on, and stay ahead of the police.">
+<meta name="theme-color" content="#1a1024">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23291438'/%3E%3Ccircle cx='16' cy='19' r='8' fill='%23ffb14a'/%3E%3Cpath d='M9 5h3v22H9zM20 5h3v22h-3zM9 10h14v2.4H9zM0 23h32v3H0z' fill='%23e2472a'/%3E%3Cpath d='M0 9q5 10 10.500-3Q16 27 21.500 6 27 19 32 9' fill='none' stroke='%23e2472a' stroke-width='1.600'/%3E%3C/svg%3E">
+<style>/*CSS*/</style>
+</head>
+<body data-phase="menu">
+<canvas id="board" aria-label="The bridge. Arrow keys steer, Space boosts, Shift drifts, C changes the view, P pauses."></canvas>
+<div id="loading" role="status"><i></i><p>Opening the bridge…</p></div>
+
+<main id="menu">
+  <form id="form">
+    <h1>Golden Gate <b>Rush</b></h1>
+    <p class="lead">Weave through rush hour. The closer you pass, the more it counts.</p>
+    <fieldset><legend>Your ride</legend><div class="opts">
+      <label><input type="radio" name="ride" value="sport"><span>Sports car</span></label><label><input type="radio" name="ride" value="cabrio"><span>Old convertible</span></label><label><input type="radio" name="ride" value="bike"><span>Motorbike</span></label></div><p id="about"></p></fieldset>
+    <div class="pair">
+      <fieldset class="dots"><legend>Paint</legend><div class="opts">
+        <label><input type="radio" name="colour" value="flame"><span><em>Flame red</em></span></label><label><input type="radio" name="colour" value="sun"><span><em>Sun yellow</em></span></label><label><input type="radio" name="colour" value="sea"><span><em>Sea blue</em></span></label><label><input type="radio" name="colour" value="mint"><span><em>Mint green</em></span></label><label><input type="radio" name="colour" value="fog"><span><em>Fog white</em></span></label><label><input type="radio" name="colour" value="night"><span><em>Night black</em></span></label></div></fieldset>
+      <fieldset class="dots glow"><legend>Underglow</legend><div class="opts">
+        <label><input type="radio" name="glow" value="pink"><span><em>Pink</em></span></label><label><input type="radio" name="glow" value="cyan"><span><em>Cyan</em></span></label><label><input type="radio" name="glow" value="violet"><span><em>Violet</em></span></label><label><input type="radio" name="glow" value="gold"><span><em>Gold</em></span></label><label><input type="radio" name="glow" value="green"><span><em>Green</em></span></label></div></fieldset>
+    </div>
+    <fieldset><legend>Start at</legend><div class="opts">
+      <label><input type="radio" name="hour" value="day"><span>Afternoon</span></label><label><input type="radio" name="hour" value="golden"><span>Golden hour</span></label><label><input type="radio" name="hour" value="sunset"><span>Sunset</span></label><label><input type="radio" name="hour" value="night"><span>Neon night</span></label></div></fieldset>
+    <fieldset><legend>Rain</legend><div class="opts">
+      <label><input type="radio" name="rain" value="off"><span>Off</span></label><label><input type="radio" name="rain" value="showers"><span>Now and then</span></label><label><input type="radio" name="rain" value="always"><span>All the time</span></label></div></fieldset>
+    <div class="go"><button class="main" id="start">Drive</button><span id="best"></span><span class="switches"><button type="button" data-toggle="on" aria-pressed="true">Sound</button><button type="button" data-toggle="music" aria-pressed="true">Music</button></span></div>
+    <p class="keys fine">Arrows steer and brake. <kbd>Space</kbd> boost, <kbd>Shift</kbd> drift, <kbd>Z</kbd> high beams, <kbd>H</kbd> horn, <kbd>C</kbd> view, <kbd>R</kbd> rain, <kbd>P</kbd> pause.</p>
+    <p class="keys coarse">Hold the left or right side to steer. Brake while steering to drift.</p>
+    <p class="credit">Shore and city: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
+  </form>
+</main>
+
+<div id="hud">
+  <div class="tl"><output id="score">0</output><div class="chainrow"><b id="mult">×1</b><span class="bar"><i id="chain"></i></span></div></div>
+  <div class="tr"><div id="stars" role="img" data-n="0"><i></i><i></i><i></i><i></i><i></i></div><div class="btns"><button id="viewB" aria-label="Change view"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg></button><button id="pauseB" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div></div>
+  <p id="wrong">Oncoming ×2</p>
+  <div id="arrest"><span>Being arrested</span><span class="bar"><i id="arrestBar"></i></span></div>
+  <div class="bl"><div class="sp"><output id="speed">0</output><small>km/h</small><b id="gear" aria-label="Gear">1</b><svg id="beam" viewBox="0 0 24 24" aria-label="High beams"><path d="M13 5c5 0 8 3 8 7s-3 7-8 7c-2-4-2-10 0-14zM2 7h8M2 10.300h7.500M2 13.700h7.500M2 17h8"/></svg></div><span class="rev"><i id="rev"></i></span><span id="far">0.0 km</span></div>
+  <div class="br"><div class="row"><small>Boost</small><span class="bar boost"><i id="boost"></i></span></div><div class="row" id="hpRow"><small>Car</small><span class="bar hp"><i id="hp"></i></span></div></div>
+  <button id="tBrake" class="pad">Brake</button><button id="tBoost" class="pad">Boost</button><button id="tBeam" class="pad">Lights</button><button id="tHorn" class="pad">Horn</button>
+</div>
+<div id="pops" aria-live="polite"></div>
+
+<section id="pause" role="dialog" aria-label="Paused"><h2>Paused</h2><button class="main" id="go">Keep driving</button><div class="switches"><button id="rainB">Rain</button><button data-toggle="on" aria-pressed="true">Sound</button><button data-toggle="music" aria-pressed="true">Music</button></div><button class="link" id="quit">Leave to the menu</button></section>
+
+<section id="card" role="dialog" aria-labelledby="endTitle"><h2 id="endTitle">Wrecked</h2><p id="endLine"></p><output id="endScore">0</output><p id="endBest"></p>
+  <dl><div><dt>Distance</dt><dd id="d-far"></dd></div><div><dt>Close passes</dt><dd id="d-near"></dd></div><div><dt>Best streak</dt><dd id="d-chain"></dd></div><div><dt>Cops flipped</dt><dd id="d-flips"></dd></div></dl>
+  <div class="go"><button class="main" id="again">Drive again</button><button class="link" id="toMenu">Menu</button></div></section>
+<script>/*JS*/</script>
+</body>
+</html>
