@@ -1,0 +1,17 @@
+{
+  "name": "twotown",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Twotown: join two, build a world. A relaxing 3D merge game on floating islands, built into one offline HTML file.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@fontsource/bagel-fat-one": "^5.2.0",
+    "@fontsource-variable/gabarito": "^5.2.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
