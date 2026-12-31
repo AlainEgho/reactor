@@ -1,5 +1,5 @@
 /* RoboMind: tiny service worker so mobile browsers can offer Add to Home Screen. */
-const CACHE = 'robomind-shell-v6';
+const CACHE = 'robomind-shell-v7';
 const SHELL = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const SHELL = [
   './icons/robomind.webp',
   './icons/chess.webp',
   './icons/hidden-hand.webp',
+  './icons/golden-rush.webp',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'
@@ -26,7 +27,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-  if (/^\/(santa-chess|stratego)(\/|$)/.test(new URL(req.url).pathname)) return;
+  if (/^\/(santa-chess|stratego|golden-rush)(\/|$)/.test(new URL(req.url).pathname)) return;
   event.respondWith(
     caches.match(req).then((hit) => hit || fetch(req).then((res) => {
       const copy = res.clone();
