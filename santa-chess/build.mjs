@@ -22,18 +22,21 @@ const css = [
   face('Grenze', 400, '@fontsource/grenze/files/grenze-latin-400-normal.woff2'),
   face('Grenze', 700, '@fontsource/grenze/files/grenze-latin-700-normal.woff2'),
   face('Uncial Antiqua', 400, '@fontsource/uncial-antiqua/files/uncial-antiqua-latin-400-normal.woff2'),
+  face('Cinzel', 700, '@fontsource/cinzel/files/cinzel-latin-700-normal.woff2'),
+  face('Chakra Petch', 700, '@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2'),
+  face('Chakra Petch', 500, '@fontsource/chakra-petch/files/chakra-petch-latin-500-normal.woff2'),
   readFileSync('src/style.css', 'utf8'),
 ].join('\n');
 
 // The loader carries its pictures inside, so none of them comes late.
 const pic = name => `url(data:image/webp;base64,${readFileSync(`src/loader/${name}.webp`).toString('base64')})`;
 const loader = readFileSync('src/loader/loader.css', 'utf8').replace(/url\((\w+)\.webp\)/g, (_, name) => pic(name));
-const others = ['war', 'norse', 'orcs', 'scots'].map(w => `:root[data-world="${w}"]{--pic:${pic(w)}}`).join('\n');
+const others = ['war', 'norse', 'orcs', 'scots', 'nile', 'mars'].map(w => `:root[data-world="${w}"]{--pic:${pic(w)}}`).join('\n');
 
 const html = readFileSync('src/index.html', 'utf8')
   .replace('/*LOADER*/', () => loader + others)
   .replace('/*WORLD*/', () => readFileSync('src/loader/world.js', 'utf8').trim())
   .replace('/*CSS*/', () => css)
-  .replace('/*JS*/', () => '/* Includes three.js (MIT, three.js authors) and the Sansita, Bodoni Moda, Libre Caslon Text, Metamorphous, Alegreya, Grenze, Grenze Gotisch and Uncial Antiqua fonts (OFL 1.1). */\n' + app.replace(/<\/script/gi, '<\\/script'));
+  .replace('/*JS*/', () => '/* Includes three.js (MIT, three.js authors) and the Sansita, Bodoni Moda, Libre Caslon Text, Metamorphous, Alegreya, Grenze, Grenze Gotisch, Uncial Antiqua, Cinzel and Chakra Petch fonts (OFL 1.1). */\n' + app.replace(/<\/script/gi, '<\\/script'));
 writeFileSync('index.html', html);
 console.log(`index.html  ${(html.length / 1024).toFixed(0)} KB`);

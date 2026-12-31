@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Hidden Hand – showcase</title>
+<style>/*FONTS*/
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#0f0b08;color:#f4ead4;font-family:"Libre Caslon Text",Georgia,serif}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;transition:opacity .9s linear}iframe.on{opacity:1}iframe.off{visibility:hidden}
+#veil{position:fixed;inset:0;z-index:5;background:#0f0b08;opacity:1;transition:opacity 1.2s}#veil.off{opacity:0}
+body.film,body.film *{cursor:none!important}
+.sheet{position:fixed;inset:0;z-index:9;display:grid;place-content:center;gap:26px;padding:24px}.sheet h1,#title b,#end b{font-family:"Bodoni Moda Variable",serif;font-weight:700;letter-spacing:-.01em}
+.sheet h1{font-size:54px;line-height:1}.sheet ol{padding-left:1.3em;font-size:19px;line-height:1.75;max-width:34em}.sheet kbd{font:700 .86em "Libre Caslon Text",serif;padding:2px 9px 3px;border-radius:3px;background:#f4ead4;color:#2a1c12}
+#go{justify-self:start;font:700 20px "Libre Caslon Text",serif;color:#fff8ea;background:#9c1c26;border:0;border-radius:3px;padding:14px 34px 15px;box-shadow:0 4px 0 #6b1018;cursor:pointer}#go:disabled{background:#4a3a2e;box-shadow:none;color:#d9c9a6;cursor:default}#go:focus-visible{outline:3px solid #f3c566;outline-offset:3px}
+#title{position:fixed;z-index:6;left:4.6vw;bottom:8vh;display:flex;align-items:center;gap:20px;opacity:0;translate:0 14px;transition:opacity .6s,translate .6s;text-shadow:0 2px 18px rgba(10,6,3,.95),0 1px 3px rgba(10,6,3,.9)}#title.on{opacity:1;translate:0 0}
+#title b{display:block;font-size:clamp(30px,3.7vw,68px);line-height:1.05}#title span{display:block;margin-top:6px;font-size:clamp(15px,1.35vw,25px);color:#f0dfb8}#title .fl{display:grid;gap:7px}#title img{display:block;width:clamp(48px,4.4vw,84px);border-radius:2px;box-shadow:0 2px 14px rgba(0,0,0,.6)}
+#title.big{left:0;right:0;bottom:auto;top:15vh;justify-content:center;text-align:center}#title.big b{font-size:clamp(54px,8.2vw,150px)}#title.big .fl{display:none}#title.big span{font-size:clamp(18px,1.8vw,33px)}
+#end{position:fixed;inset:0;z-index:7;display:grid;place-content:center;text-align:center;gap:18px;background:radial-gradient(rgba(15,11,8,.55),rgba(15,11,8,.88));opacity:0;transition:opacity 1.2s;pointer-events:none}#end.on{opacity:1}#end b{font-size:clamp(54px,8.2vw,150px);line-height:1}#end span{font-size:clamp(20px,2.1vw,38px);color:#f0dfb8}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="veil"></div>
+<div id="title"><div class="fl"></div><div><b></b><span></span></div></div>
+<div id="end"><b>The Hidden Hand</b><span>Play it free at robomind.app</span></div>
+<div class="sheet" id="sheet"><h1>The Hidden Hand, in three minutes</h1>
+<ol><li>Press <kbd>F11</kbd> for the full screen.</li><li>Press <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> and draw a frame around the whole screen. Switch on the computer's sound in the bar at the top.</li><li>Press <b>Start</b> there, then press <kbd>Space</kbd> here. Leave the mouse alone.</li><li>After three minutes the last picture stays. Press <b>Stop</b> in the bar.</li></ol>
+<button id="go" disabled>Setting up the battles…</button></div>
+<script id="game" type="text/plain">/*GAME*/</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), LEN = 30, sleep = s => new Promise(r => setTimeout(r, s * 1000)), any = (a, b) => a + Math.random() * (b - a);
+const HTML = new TextDecoder().decode(Uint8Array.from(atob($('game').textContent), c => c.charCodeAt(0)));
+
+// ---------- The six battles ----------
+// duels: who stands face to face, [square of side 1, his rank, square of side -1, his rank]. acts: what happens, in order.
+const SPY = 1, SCOUT = 2, MINER = 3, SERGEANT = 4, LIEUTENANT = 5, CAPTAIN = 6, MAJOR = 7, COLONEL = 8, GENERAL = 9, MARSHAL = 10, BOMB = 11, FLAG = 12;
+const BATTLES = [
+  { armies: ['us', 'ge'], names: 'Allies against Germans', line: 'Normandy, 1944', set: {}, hour: .02, lost: 5,
+    duels: [[44, COLONEL, 54, CAPTAIN], [41, LIEUTENANT, 51, MAJOR], [48, SERGEANT, 58, SCOUT]],
+    acts: [['orbit', { az: .5, el: 11, dist: 13.5 }], ['raid', 'drop'], ['until', 8.5], ['above', 50], ['fight', 1, 0], ['above', 46], ['radar'], ['fight', -1, 1], ['orbit', { az: -.4, el: 16, dist: 13 }], ['fight', 1, 2]] },
+  { armies: ['jp', 'ru'], names: 'Japanese against Russians', line: 'Call in the Tomahawk', set: { time: 'day' }, hour: .28, lost: 6,
+    duels: [[45, CAPTAIN, 55, LIEUTENANT], [40, GENERAL, 50, COLONEL], [49, MINER, 59, BOMB]], known: [[74, COLONEL]],
+    acts: [['orbit', { az: -.6, el: 12, dist: 13 }], ['raid', -1], ['until', 6.5], ['above', 48], ['fight', 1, 0], ['missile'], ['fight', 1, 2], ['orbit', { az: .5, el: 18, dist: 13 }]] },
+  { armies: ['ar', 'tr'], names: 'Arabs against Turks', line: 'Dusk over the hills', set: { ground: true, hills: true }, hour: .5, lost: 6,
+    duels: [[44, MAJOR, 54, SERGEANT], [48, CAPTAIN, 58, GENERAL], [41, COLONEL, 51, MAJOR]], shown: [34],
+    acts: [['orbit', { az: .7, el: 13, dist: 13.5 }], ['raid', 1], ['until', 6.5], ['above', 44], ['fight', 1, 0], ['smoke'], ['fight', 1, 2], ['orbit', { az: .3, el: 15, dist: 13 }]] },
+  { armies: ['am', 'ge'], names: 'Armenians against Germans', line: 'Do not move in the searchlight', set: { time: 'night', ground: true }, hour: .72, lost: 6,
+    duels: [[45, MARSHAL, 55, GENERAL], [40, SERGEANT, 50, LIEUTENANT], [49, COLONEL, 59, CAPTAIN]],
+    acts: [['orbit', { az: -.5, el: 14, dist: 13.5 }], ['guns'], ['until', 5.5], ['above', 50], ['alarm'], ['fight', 1, 0], ['fight', 1, 2], ['orbit', { az: -.2, el: 15, dist: 13 }]] },
+  { era: 1815, names: 'The French against the British', line: 'Waterloo, 1815', set: {}, hour: .03, lost: 6,
+    duels: [[44, COLONEL, 54, CAPTAIN], [41, SERGEANT, 51, LIEUTENANT], [49, MARSHAL, 59, MAJOR]],
+    acts: [['orbit', { az: .5, el: 10, dist: 13 }], ['until', 6.5], ['above', 48], ['fight', 1, 0], ['orbit', { az: -.5, el: 14, dist: 12.5 }], ['fight', -1, 1], ['above', 46], ['fight', 1, 2], ['orbit', { az: .4, el: 13, dist: 12.5 }]] },
+  { armies: ['us', 'ge'], names: 'Allies against Germans', line: 'One hidden flag ends it all', set: { time: 'night' }, hour: .74, lost: 9, last: true,
+    duels: [[45, COLONEL, 55, MAJOR], [48, SCOUT, 58, FLAG]],
+    acts: [['orbit', { az: .5, el: 20, dist: 14 }], ['ruin', 1], ['until', 5.5], ['above', 50], ['fight', 1, 0], ['above', 44], ['barrage'], ['wait', 4.6], ['fight', 1, 1]] },
+];
+
+// ---------- One battle in its own frame ----------
+function shim(b) { // runs in the frame before the game does
+  const mem = {}, put = (k, v) => { mem['hiddenhand:' + k] = JSON.stringify(v); }; for (const [k, v] of Object.entries({ era: b.era || 1944, armies: b.armies || ['us', 'ge'], near: true, faces: false, sound: true, songs: true, music: true, 'live-weather': true, time: 'live', ...b.set })) put(k, v);
+  Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } } });
+  const S = window.SHOW = { held: false, ask: null, outs: [] }, raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), wait = new Map(); let n = 1e9;
+  window.requestAnimationFrame = f => { if (!S.held) return raf(f); wait.set(++n, f); return n; }; window.cancelAnimationFrame = i => { if (!wait.delete(i)) caf(i); };
+  S.hold = on => { S.held = on; if (!on) { const l = [...wait.values()]; wait.clear(); for (const f of l) raf(f); } };
+  // Everything a battle plays goes through one more knob, so that it can fade with the picture.
+  const Real = window.AudioContext; window.AudioContext = class extends Real { constructor(o) { super(o); this.knob = this.createGain(); this.knob.connect(super.destination); S.outs.push(this); } get destination() { return this.knob || super.destination; } };
+  S.fade = sec => { for (const a of S.outs) { a.knob.gain.setValueAtTime(1, a.currentTime); a.knob.gain.linearRampToValueAtTime(0, a.currentTime + sec); setTimeout(() => a.close(), sec * 1000 + 200); } };
+  // The computer player waits for what the script says.
+  window.Worker = class { postMessage(q) { S.ask = m => { S.ask = null; this.onmessage({ data: { id: q.id, move: m } }); }; } terminate() {} };
+}
+const CSS = `#menu,#bar,#tagTop,#tagBot,#kit,#tray,#over,#curtain,#view,#loading,#ghost{display:none!important}*{cursor:none!important}`;
+
+function open(b) {
+  const f = b.frame = document.createElement('iframe'); f.allow = 'autoplay'; f.srcdoc = HTML.replace(/<meta charset=[^>]*>/, m => `${m}<script>(${shim})(${JSON.stringify(b)})<\/script><style>${CSS}</style>`); $('veil').before(f);
+  return new Promise((ok, no) => { const end = performance.now() + 90000, look = () => { const w = f.contentWindow; if (w?.hiddenHand && w.document.body.classList.contains('ready')) { b.w = w; b.H = w.hiddenHand; ok(); } else if (performance.now() > end) no(Error('A battle did not load')); else setTimeout(look, 100); }; look(); });
+}
+
+// Puts two armies in the middle of a battle: some have fallen, some have come forward, and the duels stand face to face.
+function arrange(b) {
+  const { H } = b, G = H.game.constructor.load(H.game.save()); G.arm(); G.turn = 1; const c = G.cells, lake = s => [4, 5].includes(Math.floor(s / 10)) && [2, 3, 6, 7].includes(s % 10), all = side => c.map((p, s) => p?.side === side ? s : -1).filter(s => s >= 0), fixed = new Set();
+  const seat = (side, s, rank) => { // the man with this rank, or somebody who takes his place, comes to stand on s
+    const from = all(side).find(q => c[q].rank === rank && !fixed.has(q)); if (from === undefined) throw Error('nobody of rank ' + rank); if (from !== s) { const was = c[s]; c[s] = c[from]; c[from] = was?.side === side ? was : null; } c[s].moved = true; fixed.add(s); };
+  for (const [a, A, d, D] of b.duels) { seat(1, a, A); seat(-1, d, D); if (D === BOMB || D === FLAG) c[d].moved = false; } for (const [s, r] of b.known || []) { seat(-1, s, r); c[s].seen = true; }
+  for (const side of [1, -1]) { // the front rows get thinner, and a few men step out
+    const front = all(side).filter(s => !fixed.has(s) && ![FLAG, BOMB, MARSHAL].includes(c[s].rank)).sort((x, y) => (y - x) * side); for (let i = 0, k = 0; k < b.lost && i < front.length; i += 2, k++) { G.lost[side].push(c[front[i]].rank); c[front[i]] = null; }
+    for (const s of front) { const to = s + 10 * side; if (c[s] && c[s].rank < BOMB && !c[to] && to > 9 && to < 90 && !lake(to) && ![4, 5].includes(Math.floor(to / 10)) && Math.random() < .5) { c[to] = c[s]; c[s] = null; c[to].moved = true; } }
+  }
+  for (const s of all(-1)) if (!fixed.has(s) && c[s].rank < BOMB && ![MAJOR, COLONEL].includes(c[s].rank) && Math.random() < .4) c[s].seen = true; // some of them have been found out
+  for (const s of b.shown || []) if (c[s]) c[s].seen = true; else { const q = all(1).find(q => !fixed.has(q) && c[q].rank > 4 && c[q].rank < BOMB); c[q].seen = true; }
+  return G;
+}
+async function prepare(b) {
+  await open(b); const { H, w } = b; if (b.armies) b.flags = b.armies.map(k => w.document.querySelector(`#mineF [data-key=${k}] canvas`).toDataURL()); const G = arrange(b);
+  H.begin({ mode: 'ai', level: 'easy', human: 1, kit: true, map: 'usual' }, { game: G.save(), phase: 'play', me: 1 }); H.weather.hour = b.hour; H.weather.left = 60; if (H.air) { H.air.wait = 99; H.front.wait = 99; }
+  H.stage.look(0, 50, { jump: true }); await sleep(1.6); H.stage.level = H.stage.slow = 0; w.SHOW.hold(true); w.addEventListener('keydown', key, true);
+}
+
+// ---------- The director ----------
+const now = () => performance.now() / 1000;
+async function direct(b) {
+  const { H, w } = b, S = w.SHOW, t0 = b.t0, left = () => LEN - (now() - t0), at = s => H.men.get(s)?.position, idle = async () => { while (H.busy && b.on) await sleep(.05); };
+  const spin = w => { b.spin = w; }, quiet = side => { const g = H.game, l = g.moves().filter(m => !g.cells[m.to] && ![...b.duels.flatMap(d => [d[0], d[2]])].includes(m.from) && Math.abs(m.to - m.from) !== 1 && (m.to - m.from) * side > 0 && Math.abs(m.to - m.from) === 10); const any1 = g.moves().filter(m => !g.cells[m.to] && !b.duels.some(d => d[0] === m.from || d[2] === m.from)); const q = l.length ? l : any1; return q[Math.floor(Math.random() * q.length)]; };
+  // Makes sure this side is to move; the other one makes a small move first if it has to.
+  const turnOf = async side => { await idle(); if (H.game.turn === side) return; await go(quiet(-side)); await idle(); };
+  const go = async m => { await idle(); if (!b.on || !m) return; if (H.game.turn === 1) { m.use ? H.fire(m.use, m.at, m.to ?? m.at) : H.play(m.from, m.to); } else { for (let i = 0; !S.ask && i < 100; i++) await sleep(.05); S.ask?.(m); await sleep(.6); } await sleep(.1); await idle(); };
+  const ACT = {
+    async orbit(o) { await idle(); H.stage.cinema(o.az, { dist: o.dist, el: o.el, y: 1 }); spin(o.az > 0 ? -.05 : .05); b.home = () => {}; },
+    async above(el) { await idle(); spin(0); H.stage.look(0, el); H.stage.pace = 2.2; await sleep(.7); },
+    async raid(k) { if (k === 'drop') { H.air.raid('drop', false); if (H.air.drop.busy !== true && !H.air.planes.length) H.air.raid(); } else { H.air.turn = k > 0 ? 3 : 1; H.air.raid(); } H.world.parade(false, 1); },
+    async guns() { H.front.salute(1); await sleep(1.4); H.front.salute(-1); },
+    async until(s) { while (now() - t0 < s && b.on) await sleep(.05); }, async wait(s) { await sleep(s); },
+    async fight(side, i) { const d = b.duels[i], [from, to] = side > 0 ? [d[0], d[2]] : [d[2], d[0]]; await turnOf(side); if (!H.game.cells[from] || !H.game.cells[to] || H.game.cells[to].side === side) return; await go({ from, to }); },
+    async radar() { await turnOf(1); const l = H.game.targets('radar').filter(s => H.game.cells[s].rank < BOMB && s < 80 && !b.duels.some(d => d[2] === s)); if (l.length) await go({ use: 'radar', at: l[0] }); },
+    async missile() { await turnOf(1); const l = H.game.targets('missile'); if (l.length) await go({ use: 'missile', at: l[0] }); },
+    async smoke() { await turnOf(1); const l = H.game.targets('smoke'); if (l.length) { const s = l[0], p = H.game.partners(s); await go({ use: 'smoke', at: s, to: p[0] ?? s }); } },
+    async alarm() { await turnOf(-1); let m = quiet(-1); for (let i = 0; i < 40 && m && H.game.cells[m.from].seen; i++) m = quiet(-1); if (!m) return; const q = H.posts.teams[1], p = at(m.from); q.dark = false; q.shift = 60; q.alarm = 0; q.a.copy(q.p); q.b.set(p.x, 0, p.z); q.t = 0; q.T = 1.1; q.stay = 60; q.k = 1; await sleep(1.7); await go(m); await sleep(.6); },
+    async ruin(n) { H.ruins.done[-1] = n; H.ruins.strike(-1, n); }, async barrage() { await idle(); H.ruins.done[-1] = 3; H.ruins.done[1] = 9; H.ruins.strike(-1, 3); },
+  };
+  for (const [k, ...a] of b.acts) { if (!b.on || (left() < 5.5 && !b.last && k !== 'orbit')) { if (left() < 1) return; continue; } b.log?.(k, now() - t0); await ACT[k](...a); }
+}
+function label(b, big) {
+  const T = $('title'); T.className = big ? 'big' : ''; T.querySelector('b').textContent = big ? 'The Hidden Hand' : b.names; T.querySelector('div:last-child span').textContent = big ? 'Two armies, and neither knows who stands where' : b.line; T.querySelector('.fl').innerHTML = big || !b.flags ? '' : b.flags.map(f => `<img src="${f}" alt="">`).join(''); T.offsetWidth; T.classList.add('on');
+}
+let state = 'load';
+async function film() {
+  if (state !== 'ready') return; state = 'film'; document.body.classList.add('film'); $('sheet').hidden = true; for (const b of BATTLES) b.H.sound.wake(); await sleep(.1); for (const b of BATTLES) for (const a of b.w.SHOW.outs) a.suspend(); await sleep(2.4);
+  let last = null, t = now(); const tick = () => { for (const b of BATTLES) if (b.on && b.spin && b.H.stage.drift) b.H.stage.goal.az += b.spin / 60; requestAnimationFrame(tick); }; tick();
+  for (const [i, b] of BATTLES.entries()) {
+    b.t0 = t; b.on = true; for (const a of b.w.SHOW.outs) a.resume(); const { H } = b; if (H.air) { H.air.wait = any(13, 17); H.front.wait = 3; } H.weather.hour = b.hour; H.stage.level = H.stage.slow = 0; const o = b.acts[0][1]; H.stage.at = { az: o.az + .25, el: o.el + 6, dist: o.dist + 3, y: 1, x: 0, z: 0 }; b.w.SHOW.hold(false);
+    if (H.sound.songs) { const s = H.sound.songs; s.turn = i === 5 ? -1 : 1; s.later(i ? .4 : 1); } else H.sound.setMusic(true); b.frame.classList.add('on'); if (!i) $('veil').classList.add('off'); if (last) { const p = last; p.w.SHOW.fade(1); setTimeout(() => { p.on = false; p.w.SHOW.hold(true); p.frame.classList.add('off'); }, 1000); }
+    direct(b).catch(e => console.error('battle', i + 1, e)); if (!i) { await sleep(.8); label(b, true); await sleep(3.4); $('title').classList.remove('on'); await sleep(.7); } else await sleep(.7); label(b); await sleep(5); $('title').classList.remove('on');
+    if (b.last) { while (now() - t < LEN - 5) await sleep(.05); $('end').classList.add('on'); } t += LEN; while (now() < t) await sleep(.02); last = b;
+  }
+  state = 'done'; document.body.classList.remove('film'); console.log('done');
+}
+function key(e) { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); e.stopPropagation(); if (state === 'done') location.reload(); else film(); } }
+addEventListener('keydown', key, true); $('go').onclick = film;
+(async () => {
+  for (const [i, b] of BATTLES.entries()) { $('go').textContent = `Setting up battle ${i + 1} of ${BATTLES.length}…`; await prepare(b); } window.focus(); $('go').disabled = false; $('go').textContent = 'Play (Space)'; $('go').focus(); state = 'ready';
+})().catch(e => { $('go').textContent = 'Something went wrong: ' + e.message + '. Press F5 to try again.'; console.error(e); });
+</script>
+</body>
+</html>

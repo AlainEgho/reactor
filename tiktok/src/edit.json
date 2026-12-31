@@ -1,0 +1,12 @@
+[{"at":0,"to":4,"shot":"hook","in":0.15},
+{"at":4,"to":6,"shot":"title","in":4.2},
+{"at":6,"to":8,"shot":"above","in":0.2},
+{"at":8,"to":10,"shot":"tanks","in":0.4},
+{"at":10,"to":12,"shot":"w1815","in":0.55},
+{"at":12,"to":14,"shot":"w1297","in":0.55},
+{"at":14,"to":16,"shot":"w30","in":0.55},
+{"at":16,"to":18,"shot":"w2150","in":0.55},
+{"at":18,"to":20,"shot":"missile","in":0.75},
+{"at":20,"to":22,"shot":"plant","in":0.65},
+{"at":22,"to":24,"shot":"flag","in":0.6},
+{"at":24,"to":30,"shot":"eiffel","in":0.35}]

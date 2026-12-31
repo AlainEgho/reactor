@@ -16,7 +16,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), basic = (o = {}) => new THREE
 
 const NOISE = `
   float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-  float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+  float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(floor(i+.5)),h(floor(i+vec2(1.5,.5))),f.x), mix(h(floor(i+vec2(.5,1.5))),h(floor(i+1.5)),f.x), f.y); }
   float fbm(vec2 p){ float a = .5, v = 0.; for (int i = 0; i < 5; i++) { v += a*n(p); p = p*2.03 + 7.1; a *= .5; } return v; }
   // How near a point is to the border between two cells, for cracks and lava.
   float crack(vec2 p){ vec2 i = floor(p), f = fract(p), mr; float d = 8.; vec2 mg; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x,y), o = vec2(h(i+g), h(i+g+31.7)), r = g + o - f; float q = dot(r,r); if (q < d) { d = q; mr = r; mg = g; } }

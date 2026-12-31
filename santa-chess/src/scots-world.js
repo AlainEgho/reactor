@@ -57,22 +57,23 @@ function water() {
       }` }));
 }
 // The same thing in many places, in four quarters of the field, so that the ones behind the camera cost nothing.
-const scatter = (scene, kit, all, sink = .05, turn = true) => {
+export const scatter = (scene, kit, all, sink = .05, turn = true, land = landAt) => {
   const { geometry, materials } = kit.build(), m = new THREE.Matrix4(), q = new THREE.Quaternion();
-  for (let i = 0; i < 4; i++) { const list = all.filter(([x, z]) => (x > 0) + (z > 0) * 2 === i); if (!list.length) continue; const mesh = new THREE.InstancedMesh(geometry, materials, list.length); list.forEach(([x, z, s = 1, ry], j) => mesh.setMatrixAt(j, m.compose(V(x, landAt(x, z) - sink, z), q.setFromAxisAngle(UP, ry ?? (turn ? rand(0, 6.28) : 0)), V(s, s * (ry === undefined ? rand(.88, 1.14) : 1), s)))); mesh.computeBoundingSphere(); scene.add(mesh); }
+  for (let i = 0; i < 4; i++) { const list = all.filter(([x, z]) => (x > 0) + (z > 0) * 2 === i); if (!list.length) continue; const mesh = new THREE.InstancedMesh(geometry, materials, list.length); list.forEach(([x, z, s = 1, ry], j) => mesh.setMatrixAt(j, m.compose(V(x, land(x, z) - sink, z), q.setFromAxisAngle(UP, ry ?? (turn ? rand(0, 6.28) : 0)), V(s, s * (ry === undefined ? rand(.88, 1.14) : 1), s)))); mesh.computeBoundingSphere(); scene.add(mesh); }
 };
 // A jointed figure standing in the scene.
-function figure(kit, s = 1) { const rig = kit.rig(), g = new THREE.Group(), b = new THREE.Mesh(rig.body.geometry, rig.body.materials); b.castShadow = true; g.add(b); g.userData.l = {}; for (const l of [...rig.limbs, ...(kit.pivots.tail ? [kit.part('tail')] : [])]) { const m = new THREE.Mesh(l.geometry, l.materials); m.position.set(...l.p); m.userData.home = l.p; m.castShadow = true; g.add(m); g.userData.l[l.tag] = m; } g.scale.setScalar(s); g.rotation.order = 'YXZ'; return g; }
-const pole = (f, w = .86, h = .56, H = 2.3, tip = '#f0b64c') => { const k = new Kit(); rod(k, 'cloth', '#5b3d26', [0, 0, 0], [0, H, 0], .024, .018, 7); k.ball('metal', tip, [0, H + .03, 0], .045); banner(k, [0, H - h / 2 - .06, 0], w, h, f, 56, 38); return k; };
+export function figure(kit, s = 1) { const rig = kit.rig(), g = new THREE.Group(), b = new THREE.Mesh(rig.body.geometry, rig.body.materials); b.castShadow = true; g.add(b); g.userData.l = {}; for (const l of [...rig.limbs, ...(kit.pivots.tail ? [kit.part('tail')] : [])]) { const m = new THREE.Mesh(l.geometry, l.materials); m.position.set(...l.p); m.userData.home = l.p; m.castShadow = true; g.add(m); g.userData.l[l.tag] = m; } g.scale.setScalar(s); g.rotation.order = 'YXZ'; return g; }
+export const pole = (f, w = .86, h = .56, H = 2.3, tip = '#f0b64c') => { const k = new Kit(); rod(k, 'cloth', '#5b3d26', [0, 0, 0], [0, H, 0], .024, .018, 7); k.ball('metal', tip, [0, H + .03, 0], .045); banner(k, [0, H - h / 2 - .06, 0], w, h, f, 56, 38); return k; };
 
 // ---------- The band: every so often it marches up beside the board, plays its tune and marches off ----------
-class Band {
-  constructor(world) { this.w = world; this.corps = {}; this.wait = 15; this.on = null; }
+const SCOTCH = { lead: s => s > 0 ? clansman(SCOT, { arms: 'none', sett: SETT.moray, woad: '' }) : manAtArms(ENG), wind: s => s > 0 ? piper(SCOT) : herald(ENG), drum: s => drummer(s > 0 ? SCOT : ENG), flag: s => pole(s > 0 ? CROSS : LIONS, .8, .54, 1.95), tune: s => TUNE.parade(s) };
+export class Band {
+  constructor(world, cast = SCOTCH) { this.w = world; this.cast = cast; this.corps = {}; this.wait = 15; this.on = null; }
   troop(side) {
-    if (this.corps[side]) return this.corps[side]; const g = new THREE.Group(), c = side > 0 ? SCOT : ENG, lead = figure(side > 0 ? clansman(SCOT, { arms: 'none', sett: SETT.moray, woad: '' }) : manAtArms(ENG)), wind = side > 0 ? piper(SCOT) : herald(ENG), dr = drummer(c), f = pole(side > 0 ? CROSS : LIONS, .8, .54, 1.95).mesh(false); f.position.set(.25, .02, .16); lead.add(f); lead.userData.flag = f;
+    if (this.corps[side]) return this.corps[side]; const g = new THREE.Group(), C = this.cast, lead = figure(C.lead(side)), wind = C.wind(side), dr = C.drum(side), f = C.flag(side).mesh(false); f.position.set(.25, .02, .16); lead.add(f); lead.userData.flag = f;
     g.userData.men = [lead, figure(wind), figure(dr), figure(wind), figure(dr), figure(wind)]; for (const m of g.userData.men) g.add(m); g.visible = false; this.w.scene.add(g); return this.corps[side] = g;
   }
-  start(side, eye) { if (this.on) return; const { az, tall } = eye, x = tall ? sin(az) : -cos(az), z = tall ? cos(az) : sin(az), n = Math.abs(x) > Math.abs(z) ? [Math.sign(x), 0] : [0, Math.sign(z)]; this.on = { t: 0, side, n, d: n[0] ? [0, -side] : [side, 0], k: 0, said: 0, beat: 0, tune: TUNE.parade(side), at: 0 }; this.troop(side).visible = true; }
+  start(side, eye) { if (this.on) return; const { az, tall } = eye, x = tall ? sin(az) : -cos(az), z = tall ? cos(az) : sin(az), n = Math.abs(x) > Math.abs(z) ? [Math.sign(x), 0] : [0, Math.sign(z)]; this.on = { t: 0, side, n, d: n[0] ? [0, -side] : [side, 0], k: 0, said: 0, beat: 0, tune: this.cast.tune(side), at: 0 }; this.troop(side).visible = true; }
   update(dt, ready, eye) {
     if (!this.on) { if (ready && (this.wait -= dt) < 0) { this.wait = 42 + Math.random() * 22; this.start(Math.random() < .6 ? 1 : -1, eye()); } return; }
     const e = this.on, g = this.troop(e.side), T = e.tune.length, IN = 16, SOLO = Math.max(8, Math.round((T - 30) / 8) * 8), OUT = 18, GAP = 1.0, STRIDE = 12.92 / IN, b = (e.t += dt) / e.tune.beat, moving = b < IN || b >= IN + SOLO, march = b < IN ? b : Math.max(IN, b - SOLO), halt = soft(b - IN) * (1 - soft(b - IN - SOLO + 1)), near = Math.min(1, .3 + .7 * Math.min(b / 9, (IN + SOLO + OUT - b) / 9)), all = e.tune.notes;

@@ -1,4 +1,4 @@
-// Five games in one: everything that differs between Christmas, Waterloo, Ragnarok, Emberhold and Stirling, in one place. Side 1 moves first, side -1 second.
+// Seven games in one: everything that differs between Christmas, Waterloo, Stirling, the Nile, Mars, Ragnarok and Emberhold, in one place. Side 1 moves first, side -1 second.
 import { K, Q, R, B, N, P } from './engine.js';
 import { XMAS_PIECES } from './pieces.js';
 import { WAR_PIECES } from './war-pieces.js';
@@ -11,6 +11,10 @@ import { ORC_PIECES } from './orcs-pieces.js';
 import { RealmWorld, makeRealmBoard, SpellCover } from './orcs-world.js';
 import { SCOTS_PIECES } from './scots-pieces.js';
 import { ScotsWorld, makeStoneBoard } from './scots-world.js';
+import { NILE_PIECES } from './nile-pieces.js';
+import { NileWorld, makeNileBoard } from './nile-world.js';
+import { MARS_PIECES } from './mars-pieces.js';
+import { MarsWorld, makeMarsBoard } from './mars-world.js';
 
 const xmas = {
   id: 'xmas', pieces: XMAS_PIECES, World, board: makeBoard, cover: {}, guns: false,
@@ -78,4 +82,30 @@ const scots = {
   cry: { 1: { text: 'Alba gu bràth!', sound: 'alba', for: 1.9 }, [-1]: { text: 'For Saint George!', sound: 'george', for: 1.9 } }, gallop: { 1: 'whinny', [-1]: 'whinny' }, touch: { 1: 'nicker', [-1]: 'nicker' },
   tail(tail, T, o, on) { const b = .3 + .7 * Math.max(0, Math.sin(T * .9 + o)) ** 2; tail.rotation.set(Math.sin(T * 1.7 + o) * .08, 0, Math.sin(T * (on ? 9 : 5) + o) * .42 * b); },
 };
-export const THEMES = { xmas, war, norse, orcs, scots };
+// Cleopatra and her son against the Caesar who came for Egypt in 30 BC. Her war chariots are a memory of older pharaohs; the sphinx is older still.
+const nile = {
+  id: 'nile', pieces: NILE_PIECES, World: NileWorld, board: makeNileBoard, cover: { mud: true, col: '#c9975a' }, guns: true,
+  cine: { dist: 13, el: 5, y: 3.0 },
+  title: 'The Nile', lead: 'Cleopatra’s Egypt against the Rome of Caesar, in sight of the pyramids.', page: 'The Nile: Egypt against Rome', loading: 'Sailing up the Nile…', win: 'Checkmate!',
+  team: { 1: 'Egypt', [-1]: 'Rome' }, pick: { 1: 'Egypt, first move', [-1]: 'Rome' }, track: { 1: '#12a3ab', [-1]: '#c0202b' },
+  dust: ['#e0bd84', '#c79c5e', '#f0d49c'], party: ['#ffd25a', '#12a3ab', '#fff6d8', '#c0202b'],
+  promo: 'The gods are pleased', opens: w => `A foot soldier becomes ${w}`, fifty: 'Fifty moves each without a capture or a foot soldier moving.', pawn: 'Raised to a higher rank on the far side.',
+  smoke: { 1: '#d8bd92', [-1]: '#d8bd92' }, chimneys: false, gait: { [P]: 'march', [B]: 'march', [R]: 'roll' }, stepSound: { [R]: { 1: 'drag', [-1]: 'roll' } },
+  cry: { 1: { text: 'For the queen of the Nile!', sound: 'egypt', for: 1.9 }, [-1]: { text: 'Roma victrix!', sound: 'roma', for: 1.9 } }, gallop: { 1: 'whinny', [-1]: 'whinny' }, touch: { 1: 'nicker', [-1]: 'nicker' },
+  // Horses swish their tails; the sphinx, being half a cat, flicks its own only when it thinks nobody is looking.
+  tail(tail, T, o, on, side, type) { if (type === R) { tail.rotation.set(0, Math.sin(T * (on ? 9 : 2.4) + o) * (on ? .5 : .5 * Math.max(0, Math.sin(T * .37 + o)) ** 6), 0); return; } const b = .3 + .7 * Math.max(0, Math.sin(T * .9 + o)) ** 2; tail.rotation.set(Math.sin(T * 1.7 + o) * .08, 0, Math.sin(T * (on ? 9 : 5) + o) * .42 * b); },
+};
+// The robots of the first base on Mars against visitors who landed without asking. Iso, the foot soldier, is the hero of RoboMind.
+const mars = {
+  id: 'mars', pieces: MARS_PIECES, World: MarsWorld, board: makeMarsBoard, cover: { mud: true, col: '#b8603c' }, guns: true,
+  cine: { dist: 13, el: 5, y: 3.0 },
+  title: 'Red Planet', lead: 'The robots of Mars against visitors from another star, in the year 2150.', page: 'Red Planet: robots against aliens', loading: 'Landing on Mars…', win: 'Checkmate!',
+  team: { 1: 'The robots', [-1]: 'The aliens' }, pick: { 1: 'The robots, first move', [-1]: 'The aliens' }, track: { 1: '#35b8ff', [-1]: '#8fe02f' },
+  dust: ['#d9895a', '#b4532f', '#f0b080'], party: ['#ffc21a', '#35e0ff', '#f3f7fb', '#a6ff3d', '#ff4fd0'],
+  promo: 'Upgrade complete', opens: w => `The far side sends ${w}`, fifty: 'Fifty moves each without a capture or a foot soldier moving.', pawn: 'Upgraded on the far side.',
+  smoke: { 1: '#d3b4a4', [-1]: '#9fb87a' }, chimneys: false, gait: { [P]: 'march', [R]: 'march' }, stepSound: { [R]: { 1: 'clank', [-1]: 'warble' } },
+  cry: { 1: { text: 'Defend the base!', sound: 'robots', for: 1.9 }, [-1]: { text: 'Take us to your king!', sound: 'aliens', for: 1.9 } }, gallop: { 1: 'servo', [-1]: 'snarl' }, touch: { 1: 'trill', [-1]: 'chirr' },
+  // The oracle's satellites and the seer's crystals circle all the time; everything else that has a tail swings it.
+  tail(tail, T, o, on, side, type) { if (type === B) { tail.rotation.set(Math.sin(T * .6 + o) * .1, T * (on ? 3 : .8) * side + o, 0); return; } const b = .3 + .7 * Math.max(0, Math.sin(T * .9 + o)) ** 2; tail.rotation.set(Math.sin(T * 1.7 + o) * .1, Math.sin(T * (on ? 8 : 2.2) + o) * .4 * b, type === N && side > 0 ? Math.sin(T * 5 + o) * .2 * b : 0); },
+};
+export const THEMES = { xmas, war, scots, nile, mars, norse, orcs };

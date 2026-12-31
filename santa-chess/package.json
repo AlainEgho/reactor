@@ -2,7 +2,7 @@
   "name": "sleighmate",
   "version": "1.0.0",
   "private": true,
-  "description": "3D chess in four worlds (Christmas, Waterloo, Ragnarök and Emberhold), built into one offline HTML file.",
+  "description": "3D chess in seven worlds (Christmas, Waterloo, Scotland, Egypt, Mars, Ragnarök and Emberhold), built into one offline HTML file.",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -13,6 +13,8 @@
     "@fontsource-variable/grenze-gotisch": "^5.3.1",
     "@fontsource-variable/sansita-swashed": "^5.3.1",
     "@fontsource/alegreya": "^5.3.1",
+    "@fontsource/chakra-petch": "5.3.1",
+    "@fontsource/cinzel": "5.3.1",
     "@fontsource/grenze": "^5.3.1",
     "@fontsource/libre-caslon-text": "^5.3.1",
     "@fontsource/metamorphous": "^5.3.1",

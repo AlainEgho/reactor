@@ -6,6 +6,13 @@ import { joint } from './pieces.js';
 import * as norse from './norse-acts.js';
 import * as orcs from './orcs-acts.js';
 import * as scots from './scots-acts.js';
+import * as nile from './nile-acts.js';
+import * as mars from './mars-acts.js';
+import { crystal as glass } from '../../robots/dress.js';
+import { lightBolt } from '../../robots/engines.js';
+import { EGY, ROM, GOLD, laurel, spear as nilespear, pilum } from '../../egypt/dress.js';
+import { bolt } from '../../egypt/engines.js';
+import { aquilaBird } from '../../egypt/land.js';
 import { spear, arrow } from '../../scots/dress.js';
 import { eagle } from '../../scots/land.js';
 import { ORC, greataxe, crystal, skullOf } from './orcs-pieces.js';
@@ -14,7 +21,7 @@ import { AES, HEL, axe, feather } from './norse-pieces.js';
 const TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const FIRE = ['#fff2c0', '#ffb347', '#ff7a2a'], SNOW = ['#ffffff', '#dcebff'], GUNSMOKE = '#c4bcb2';
 export const FIGHT = 1; // seconds
-const OWN = { norse, orcs, scots }; // worlds with their own way of moving and fighting
+const OWN = { norse, orcs, scots, nile, mars }; // worlds with their own way of moving and fighting
 const kindOf = m => Math.abs(m.userData.p), sideOf = m => Math.sign(m.userData.p);
 
 // ---------- Things to hold and to throw ----------
@@ -42,9 +49,20 @@ const make = {
   firestone: k => { k.add('cloth', new THREE.IcosahedronGeometry(.1, 1), '#2a1b18'); for (let i = 0; i < 9; i++) { const v = 1 - i / 4.5, q = Math.sqrt(Math.max(0, 1 - v * v)), a = i * 2.4; k.ball('glow', i % 2 ? '#ff5a14' : '#ffb13c', [Math.cos(a) * q * .075, v * .075, Math.sin(a) * q * .075], .042, 1, { g: .8 }); } },
   falcon: k => { const b = eagle(); for (const [f, l] of Object.entries(b.parts)) k.parts[f].push(...l); k.lift(.4); },
   rose: k => { for (let i = 0; i < 7; i++) k.ball('glaze', i ? '#e0343a' : '#ffd45a', [i ? Math.cos(i * 1.05) * .03 : 0, i ? Math.sin(i * 1.05) * .03 : 0, .02], .026); k.box('cloth', '#3d7a3a', [0, 0, -.06], [.01, .01, .14], .002); },
+  nilespear: k => nilespear(k, [0, 0, -.62], [0, 0, .62], { head: .2, w: .04, tuft: '#12a3ab' }), pilum: k => { k.cyl('cloth', '#a87642', [0, 0, -.22], .017, .017, .76, { r: [Math.PI / 2, 0, 0], seg: 7 }); k.box('cloth', '#7a4a28', [0, 0, .16], [.042, .042, .1], .008); k.cyl('metal', '#c3c8d0', [0, 0, .42], .0085, .0105, .5, { r: [Math.PI / 2, 0, 0], seg: 6 }); k.add('metal', new THREE.ConeGeometry(.024, .1, 4), '#e4e8ee', { p: [0, 0, .7], r: [Math.PI / 2, 0, 0] }); }, ballbolt: k => { bolt(k, [0, 0, -.36], [0, 0, .36], ROM); },
+  goldarrow: k => { k.cyl('cloth', '#c9a066', [0, 0, 0], .009, .009, .56, { r: [Math.PI / 2, 0, 0], seg: 6 }); k.add('metal', new THREE.ConeGeometry(.024, .1, 4), GOLD, { p: [0, 0, .32], r: [Math.PI / 2, 0, 0] }); for (let i = 0; i < 3; i++) { const a = i * 2.09; k.box('cloth', i ? '#fbf0d2' : '#d5402a', [Math.sin(a) * .025, Math.cos(a) * .025, -.23], [.004, .05, .11], .001, { r: [0, 0, -a] }); } },
+  goldeagle: k => { const b = eagle(['#e3b04a', '#c98a2a', '#ffd98a', '#a86a1c', '#ffe9b0'].slice(0, Math.max(4, aquilaBird.length))); for (const [f, l] of Object.entries(b.parts)) k.parts[f].push(...l); k.lift(.34); },
+  scarab: k => { k.ball('glaze', '#1c62b8', [0, 0, 0], .07, [.95, .6, 1.25]); k.ball('glaze', '#12a3ab', [0, .006, .075], .045, [1.15, .7, .8]); k.box('metal', GOLD, [0, .042, -.01], [.008, .01, .14], .002); k.ball('glow', '#ffd25a', [0, .01, .125], .026); for (const s of [-1, 1]) { k.tube('metal', GOLD, [[s * .02, .03, .02], [s * .12, .1, .0], [s * .24, .08, -.1]], .012, { sides: 5, taper: .4 }); for (let i = 0; i < 5; i++) k.ball('glaze', ['#12a3ab', '#d5402a', '#1c3f8f'][i % 3], [s * (.08 + i * .035), .075 - i * .003, -.05 - i * .018], .03, [.55, .25, 1.6]); } },
+  sunbolt: k => { k.ball('glow', '#fff4c8', [0, 0, 0], .05, [1, 1, 3.4], { g: 1 }); k.ball('glow', '#ffb52e', [0, 0, -.06], .07, [1, 1, 3.6], { g: .7 }); for (let i = 0; i < 6; i++) { const a = i * 1.05; k.ball('glow', '#ffd25a', [Math.cos(a) * .075, Math.sin(a) * .075, -.12], .014, [1, 1, 5], { g: .9 }); } },
+  lotus: k => { for (const [n, r, y, c] of [[7, .07, 0, '#6fb8ff'], [6, .05, .02, '#cfe6ff'], [5, .03, .035, '#ffffff']]) for (let i = 0; i < n; i++) { const a = i / n * TAU + y * 20; k.ball('glaze', c, [Math.cos(a) * r, y, Math.sin(a) * r], .036, [.7, 1.3, .7]); } k.ball('glow', '#ffd25a', [0, .05, 0], .026); },
+  wreath: k => laurel(k, 0, .1, { z: 0 }),
+  laserbolt: k => lightBolt(k, .55, '#35e0ff', .026), raybolt: k => { for (let i = 0; i < 3; i++) k.add('glow', new THREE.TorusGeometry(.085 - i * .02, .013, 7, 22), i % 2 ? '#ff4fd0' : '#a6ff3d', { p: [0, 0, .12 - i * .12], g: .8 }); k.ball('glow', '#f6ffd8', [0, 0, .05], .034, [1, 1, 2.4], { g: .9 }); },
+  databit: k => { for (let i = 0; i < 8; i++) k.box('glow', i % 3 ? '#35e0ff' : '#ffffff', [((i & 1) - .5) * .07, ((i >> 1 & 1) - .5) * .07, ((i >> 2) - .5) * .07], [.045, .045, .045], .006, { g: .7 }); }, mindring: k => { k.add('glow', new THREE.TorusGeometry(.12, .012, 7, 28), '#ff9be8', { g: .7 }); k.add('glow', new THREE.TorusGeometry(.075, .01, 7, 24), '#ffffff', { p: [0, 0, -.06], g: .6 }); k.ball('glow', '#8a4fd6', [0, 0, .02], .035, 1, { g: .8 }); },
+  glassbolt: k => { glass(k, [0, 0, -.2], [0, 0, .26], .045, { col: '#a6ff3d', core: '#f6ffd8' }); }, star: k => { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; k.tube('glow', i % 2 ? '#ffd25a' : '#fff6d0', [[0, 0, 0], [Math.cos(a) * .07, Math.sin(a) * .07, 0], [Math.cos(a) * .13, Math.sin(a) * .13, 0]], .034, { taper: .12, sides: 6, len: 4, g: .7 }); } k.ball('glow', '#ffffff', [0, 0, 0], .04, 1, { g: .8 }); },
+  spore: k => { k.ball('glaze', '#7a35c9', [0, 0, 0], .06); for (let i = 0; i < 12; i++) { const v = 1 - i / 5.5, q = Math.sqrt(Math.max(0, 1 - v * v)), a = i * 2.4, d = [Math.cos(a) * q, v, Math.sin(a) * q]; k.tube('glaze', '#c79bff', [d.map(n => n * .05), d.map(n => n * .1)], .009, { sides: 5, len: 2 }); k.ball('glow', i % 2 ? '#a6ff3d' : '#ff4fd0', d.map(n => n * .11), .017, 1, { g: .6 }); } },
   fireball: k => { k.add('cloth', new THREE.IcosahedronGeometry(.11, 1), '#2a1b18'); for (let i = 0; i < 14; i++) { const v = 1 - i / 7, q = Math.sqrt(Math.max(0, 1 - v * v)), a = i * 2.4; k.ball('glow', i % 2 ? '#ff5a14' : '#ffb13c', [Math.cos(a) * q * .085, v * .085, Math.sin(a) * q * .085], .045, 1, { g: .8 }); } },
 };
-const made = {}, NOSE = new Set(['firearrow', 'ghostarrow', 'lightspear', 'soul', 'starbolt', 'crescent', 'stormbolt', 'spear', 'arrow', 'falcon']), AXES = new Set(['axe', 'ghostaxe', 'orcaxe']), PLUMB = new Set(['rocket', 'shard', 'skull']);
+const made = {}, NOSE = new Set(['firearrow', 'ghostarrow', 'lightspear', 'soul', 'starbolt', 'crescent', 'stormbolt', 'spear', 'arrow', 'falcon', 'nilespear', 'pilum', 'ballbolt', 'goldarrow', 'goldeagle', 'scarab', 'sunbolt', 'laserbolt', 'raybolt', 'glassbolt', 'mindring']), AXES = new Set(['axe', 'ghostaxe', 'orcaxe']), PLUMB = new Set(['rocket', 'shard', 'skull']);
 function thing(name) {
   const g = made[name] ||= (() => { const k = new Kit(); make[name](k); return k.build(); })(), m = new THREE.Mesh(g.geometry, g.materials); m.castShadow = true; return m;
 }

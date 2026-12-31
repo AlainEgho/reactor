@@ -29,9 +29,9 @@ footer{margin-top:48px;color:var(--dim);font-size:14px}
 <body>
 <main>
 <h1>RoboMind — Privacy policy</h1>
-<p class="meta">Applies to the RoboMind game on Android, iOS and the web (<a href="https://robomind.app/">robomind.app</a>). Last updated 8 November 2026.</p>
+<p class="meta">Applies to the RoboMind game on Android, iOS and the web (<a href="https://robomind.app/">robomind.app</a>). Android package <code>io.github.alainegho.fission</code>. The Play Store listing may still show an older title of <strong>Reactor</strong>; it is the same app. Last updated 11 November 2026.</p>
 
-<div class="box"><p><strong>The short version:</strong> RoboMind has no accounts, no analytics, no advertising and no servers of its own. Everything you type or earn in the game stays on your device. We do not collect, receive, sell or share any personal data.</p></div>
+<div class="box"><p><strong>The short version:</strong> RoboMind has no accounts, no analytics SDK, no advertising and no servers of its own. Everything you type or earn in the game stays on your device. We do not collect, receive, sell or share any personal data.</p></div>
 
 <h2>What the game stores on your device</h2>
 <p>RoboMind keeps the following in the app's local storage (and, on the web, in a first-party cookie) so that the game remembers you between sessions:</p>
@@ -39,7 +39,7 @@ footer{margin-top:48px;color:var(--dim);font-size:14px}
 <tr><th>Item</th><th>What it is</th></tr>
 <tr><td>Name</td><td>The name you type on the sign-in screen. It is only used to greet you on the menu. It can be anything; it does not have to be your real name.</td></tr>
 <tr><td>Progress</td><td>Levels cleared, stars, scores, streaks, which level set is selected, and whether you have seen the How to play guide.</td></tr>
-<tr><td>Preferences</td><td>Sound and music on or off, the on-screen control layout, Christmas mode, and any access codes you have entered.</td></tr>
+<tr><td>Preferences</td><td>Sound and music on or off, the on-screen control layout, Christmas mode, exit-confirm preference, first-run tip state, and any access codes you have entered.</td></tr>
 <tr><td>Level file</td><td>If you choose to load a Classic level file from your device, a copy is kept locally so it is there next time. You can forget it from the menu at any time.</td></tr>
 </table>
 <p>None of this ever leaves your device. Signing out from the menu clears the name; uninstalling the app (or clearing the site's data in your browser) removes everything.</p>
@@ -49,8 +49,9 @@ footer{margin-top:48px;color:var(--dim);font-size:14px}
 <li><strong>Level data.</strong> The game loads its level file (<code>gamedata.txt</code>) from the same place the game itself is served from. In the apps it is bundled inside the app, so nothing is downloaded.</li>
 <li><strong>Fonts.</strong> The game's two typefaces are fetched from Google Fonts (<code>fonts.googleapis.com</code> and <code>fonts.gstatic.com</code>). Like any web request, this lets Google see your IP address and the browser's standard request headers. Google's handling of these requests is described in the <a href="https://developers.google.com/fonts/faq/privacy">Google Fonts privacy FAQ</a>. No identifier from the game is included in the request.</li>
 <li><strong>Hosting.</strong> The web version is hosted on GitHub Pages. GitHub may log IP addresses of visitors for security and operational purposes under the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>. We do not have access to any such logs.</li>
+<li><strong>Web analytics (site only).</strong> The web pages load a Cloudflare Web Analytics beacon. It is a privacy-oriented, cookieless traffic measure on the website; it is not used to build advertising profiles. The Android and iOS app bundles do not include that beacon. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</li>
 </ul>
-<p>The game makes no other network requests. It does not phone home, does not report crashes, and does not contain any third-party SDK.</p>
+<p>The game does not phone home with your progress, does not report crashes to us, and does not contain advertising SDKs.</p>
 
 <h2>Permissions (Android)</h2>
 <ul>
@@ -65,10 +66,14 @@ footer{margin-top:48px;color:var(--dim);font-size:14px}
 <h2>Purchases and advertising</h2>
 <p>RoboMind is free, has no in-app purchases, and shows no advertising.</p>
 
+<h2>Accessibility</h2>
+<p>The game follows the system reduced-motion preference, supports keyboard play, and keeps on-screen controls large enough for touch. Further inclusive options (such as higher-contrast themes or remappable keys beyond the current Controls sheet) may be added in later updates without changing how data is handled.</p>
+
 <h2>Your choices</h2>
 <ul>
 <li>Sign out from the menu to clear your name from the device.</li>
 <li>Use "Forget this file" on the menu to delete a loaded level file.</li>
+<li>Turn off Exit confirm in Settings if you prefer the Android back button to leave immediately from the top-level menu.</li>
 <li>Uninstall the app, or clear the site's data in your browser, to remove every trace of the game.</li>
 </ul>
 
@@ -78,7 +83,7 @@ footer{margin-top:48px;color:var(--dim);font-size:14px}
 <h2>Contact</h2>
 <p>Questions about this policy: open an issue at <a href="https://github.com/AlainEgho/reactor/issues">github.com/AlainEgho/reactor/issues</a>.</p>
 
-<footer>RoboMind is an independent game by Alain Egho.</footer>
+<footer>RoboMind · offline robot puzzle · package <code>io.github.alainegho.fission</code></footer>
 </main>
 </body>
 </html>

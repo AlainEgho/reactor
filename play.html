@@ -334,6 +334,14 @@ button{font:inherit;color:inherit}
 .toast::before{content:attr(data-lvl);font-family:var(--display);font-weight:700;letter-spacing:.08em;color:var(--wing,var(--hero));margin-right:10px}
 .toast[data-lvl=""]::before{display:none}
 .toast.gone{opacity:0}
+/* First-run coach: light tips over the first level only. Does not replace How to play. */
+.coach{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:5;width:min(420px,calc(100% - 24px));pointer-events:none}
+.coach[hidden]{display:none!important}
+.coach .card{pointer-events:auto;display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);border-left:3px solid var(--hero);background:rgba(17,22,30,.94);box-shadow:0 12px 28px rgba(0,0,0,.45)}
+.coach small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.coach p{margin:0;font-size:13px;line-height:1.45;color:var(--fg)}
+.coach .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.coach .btn{min-height:40px;padding:8px 12px;font-size:12px}
 .pad{display:none}
 @media (pointer:coarse){
   .pad{display:flex;align-items:center;justify-content:space-between;gap:16px}
@@ -593,6 +601,7 @@ body.xmas #bAct::before,body.ancient #bAct::before{font-size:22px}
   <main class="stage" id="stage">
     <canvas id="cv" aria-label="RoboMind playfield"></canvas>
     <div class="toast gone" id="toast"></div>
+    <div class="coach" id="coach" hidden role="status" aria-live="polite"></div>
     <div class="intro" id="intro" hidden><b></b><span></span></div>
     <div class="overlay" id="ov" hidden></div>
     <div class="padsheet" id="padSheet" hidden></div>
@@ -16118,6 +16127,69 @@ function persist(){
   try{localStorage.setItem(STORE,JSON.stringify(save));}catch(e){}
 }
 persist();
+// Exit confirm and first-run tips stay on their own keys so the packed progress cookie stays compatible.
+let confirmExit=true;
+try{confirmExit=localStorage.getItem('fission_confirm_exit')!=='off';}catch(e){}
+function confirmExitOn(){return confirmExit;}
+function setConfirmExit(on){
+  confirmExit=!!on;
+  try{localStorage.setItem('fission_confirm_exit',confirmExit?'on':'off');}catch(e){}
+}
+let seenTips=false;
+try{seenTips=localStorage.getItem('fission_seen_tips')==='on';}catch(e){}
+function markTipsSeen(){
+  seenTips=true;
+  try{localStorage.setItem('fission_seen_tips','on');}catch(e){}
+}
+let exitReturn='';
+function leaveApp(){
+  try{
+    if(window.RoboMindNative&&typeof RoboMindNative.exitApp==='function'){RoboMindNative.exitApp();return;}
+  }catch(e){}
+  try{
+    const App=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;
+    if(App&&typeof App.exitApp==='function'){App.exitApp();return;}
+  }catch(e){}
+  try{if(navigator.app&&typeof navigator.app.exitApp==='function'){navigator.app.exitApp();return;}}catch(e){}
+  // Web / PWA: there is no process to kill; send the player to the welcome page instead.
+  location.href='index.html';
+}
+function showExitConfirm(){
+  if(screen==='exitconfirm') return true;
+  hidePadSheet();hideCoach();
+  exitReturn=screen==='paused'?'paused':(screen==='play'?'play':'menu');
+  if(screen==='play'&&game&&game.state==='play'){screen='paused';clearInput();cv.classList.add('paused');}
+  screen='exitconfirm';
+  dialog('Leave RoboMind?','Your progress on this device is already saved. Exit only if you meant to leave.',[['exitstay','Stay'],['exitnow','Exit']],'pop');
+  return true;
+}
+// Android back: return true when handled. Native MainActivity finishes the activity only when this returns false.
+window.__robomindBack=function(){
+  if(arranging()){endArrange(true);return true;}
+  if(!padSheet.hidden){closePadSheet();return true;}
+  if(screen==='help'){closeHelp();return true;}
+  if(screen==='exitconfirm'){ // second back while the confirm is open = stay
+    const stay=ov.querySelector('[data-act="exitstay"]');if(stay) stay.click();
+    return true;
+  }
+  // In play, back pauses. On the pause dialog, back asks to leave (or resumes if confirm is off).
+  if(screen==='play'&&game&&game.state==='play'){pause();return true;}
+  if(screen==='paused'){
+    if(confirmExitOn()) return showExitConfirm();
+    resume();return true;
+  }
+  if(screen==='over'){menuView='levels';showMenu();return true;}
+  if(screen==='menu'){
+    const inCat=menuView==='levels'&&set!=='original'&&menuCat>=0;
+    if(inCat){menuCat=-1;if(set==='mirror'){set='remake';save.set=set;persist();}showMenu('slide-r');ov.scrollTop=0;return true;}
+    if(menuView==='parts'||menuView==='settings'){menuView='levels';showMenu();ov.scrollTop=0;return true;}
+    if(canResume()){resumeGame();return true;}
+    if(confirmExitOn()) return showExitConfirm();
+    return false;
+  }
+  if(confirmExitOn()) return showExitConfirm();
+  return false;
+};
 
 // The original level set exists only when the player loads their own LEVELS.DAT.
 let datLevels=null,datName='',datError='',datKept=false;
@@ -18482,6 +18554,49 @@ function toast(msg,ms){
   toastEl.dataset.lvl=!game||screen==='menu'?'':mode==='meltdown'?'R'+melt.round:pad3(cur+1);
   clearTimeout(toastTimer);toastTimer=setTimeout(function(){toastEl.classList.add('gone');},ms||6000);
 }
+/* First-run coach tips: only on remake level 001, after How to play, never blocking input for long. */
+const coachEl=$('coach');
+let coachStep=-1,coachTimer=0;
+const COACH_TIPS=function(){
+  const move=coarse?'Tap an arrow (or swipe the board) to walk.':'Use the arrow keys to walk.';
+  const grab=coarse?'Hold Snap · Drop and tap an arrow to grab without moving.':'Hold Space and press an arrow to grab without moving.';
+  return [
+    {title:'Tip 1 of 3',text:move},
+    {title:'Tip 2 of 3',text:'Walk into Graphite to dig it. Collect every Pellet the HUD asks for.'},
+    {title:'Tip 3 of 3',text:grab+' When the count hits 0, walk into the Reactor.'}
+  ];
+};
+function hideCoach(){coachStep=-1;clearTimeout(coachTimer);if(coachEl){coachEl.hidden=true;coachEl.innerHTML='';}}
+function renderCoach(){
+  if(!coachEl||coachStep<0) return;
+  const tips=COACH_TIPS(),last=coachStep>=tips.length-1,t=tips[coachStep];
+  if(!t){hideCoach();markTipsSeen();return;}
+  coachEl.innerHTML='<div class="card"><small>'+esc(t.title)+'</small><p>'+esc(t.text)+'</p><div class="row">'+
+    '<button type="button" class="btn" data-coach="skip">Skip tips</button>'+
+    '<button type="button" class="btn primary" data-coach="'+(last?'done':'next')+'">'+(last?'Got it':'Next tip')+'</button></div></div>';
+  coachEl.hidden=false;
+  clearTimeout(coachTimer);
+  coachTimer=setTimeout(function(){if(coachStep>=0) coachAdvance(true);},12000);
+}
+function coachAdvance(auto){
+  if(coachStep<0) return;
+  coachStep++;
+  if(coachStep>=COACH_TIPS().length){hideCoach();markTipsSeen();return;}
+  renderCoach();
+  if(!auto) SFX.ui();
+}
+function maybeStartCoach(){
+  if(seenTips||!coachEl) return;
+  if(set!=='remake'||cur!==0||mode!=='levels') return;
+  if(screen!=='play'||!game||game.state!=='play') return;
+  coachStep=0;renderCoach();
+}
+if(coachEl) coachEl.addEventListener('click',function(e){
+  const b=e.target.closest('[data-coach]');if(!b) return;
+  audioInit();SFX.ui();
+  if(b.dataset.coach==='skip'||b.dataset.coach==='done'){hideCoach();markTipsSeen();}
+  else if(b.dataset.coach==='next') coachAdvance(false);
+});
 
 /* ---------- screens ---------- */
 function firstOpen(){const p=prog();for(let i=0;i<L().length;i++) if(!p.done[i]) return i;return 0;}
@@ -18817,10 +18932,15 @@ function settingsView(){
       '<button type="button" class="themebtn" data-act="togglesound" aria-pressed="'+!!save.sound+'">'+(save.sound?'Sound on':'Sound off')+'</button>'+
       '<button type="button" class="themebtn" data-act="togglemusic" aria-pressed="'+Music.enabled()+'">'+(Music.enabled()?'Music on':'Music off')+'</button>'+
     '</div></div>'+
+    '<div class="block"><h3>App</h3><p class="lead">Ask before leaving so a back press does not drop you out mid-puzzle.</p><div class="themes">'+
+      '<button type="button" class="themebtn" data-act="toggleexit" aria-pressed="'+confirmExitOn()+'">'+(confirmExitOn()?'Exit confirm on':'Exit confirm off')+'</button>'+
+    '</div></div>'+
     (coarse?'<div class="block"><h3>Controls</h3><p class="lead">On-screen keys, size and layout for phones and tablets.</p>'+
       '<button type="button" class="btn primary" data-act="controls">Open controls</button></div>':'')+
     (canOfferHomeScreen()?'<div class="block"><h3>Home screen</h3><p class="lead">Put Iso on your phone like an app.</p>'+
       '<button type="button" class="btn primary a2hsbtn" data-act="a2hs"><img src="icons/icon-192.png" width="28" height="28" alt="">Add to Home Screen</button></div>':'')+
+    '<div class="block"><h3>Privacy</h3><p class="lead">RoboMind stores progress on this device only. No ads, no accounts, no analytics SDK.</p>'+
+      '<a class="btn" href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></div>'+
     '<div class="block"><h3>Codes</h3>'+codeField()+'</div>'+
     '<div class="block"><h3>Account</h3><p class="lead">Signed in as <b>'+esc(save.name||'—')+'</b>.</p>'+
       '<button type="button" class="btn" data-act="signout">Sign out</button></div></div>';
@@ -18858,7 +18978,7 @@ function showMenu(slide){
   }else if(set!=='original'&&menuCat>=0){
     body=catHead(menuCat)+levelGrid(LEVELS,CATS[menuCat].from-1,CATS[menuCat].to,'remake')+bonusSection(menuCat);
   }else if(set==='remake'){
-    chrome='<div class="pickhead"><div class="mark"><span><svg class="tre" viewBox="-1 -1 2 2" aria-hidden="true"><path d="M.15,.26L.5,.866A1,1 0 0 1-.5,.866L-.15,.26A.3,.3 0 0 0 .15,.26Z"/><path transform="rotate(120)" d="M.15,.26L.5,.866A1,1 0 0 1-.5,.866L-.15,.26A.3,.3 0 0 0 .15,.26Z"/><path transform="rotate(240)" d="M.15,.26L.5,.866A1,1 0 0 1-.5,.866L-.15,.26A.3,.3 0 0 0 .15,.26Z"/><circle r=".18"/></svg>ROBOMIND</span><small>Pick a wing</small></div><button type="button" class="settingsbtn" data-act="view" data-view="settings">Settings</button></div>';
+    chrome='<div class="pickhead"><div class="mark"><span><svg class="tre" viewBox="-1 -1 2 2" aria-hidden="true"><path d="M.15,.26L.5,.866A1,1 0 0 1-.5,.866L-.15,.26A.3,.3 0 0 0 .15,.26Z"/><path transform="rotate(120)" d="M.15,.26L.5,.866A1,1 0 0 1-.5,.866L-.15,.26A.3,.3 0 0 0 .15,.26Z"/><path transform="rotate(240)" d="M.15,.26L.5,.866A1,1 0 0 1-.5,.866L-.15,.26A.3,.3 0 0 0 .15,.26Z"/><circle r=".18"/></svg>ROBOMIND</span><small class="who">Signed in as <b>'+esc(save.name||'—')+'</b></small></div><button type="button" class="settingsbtn" data-act="view" data-view="settings">Settings</button></div>';
     body=kidsBanner()+catCards();
   }else{
     chrome='<div class="pickhead"><div class="mark"><span>ROBOMIND</span><small>'+esc(datName)+' · '+cleared+' cleared</small></div><button type="button" class="settingsbtn" data-act="view" data-view="settings">Settings</button></div>';
@@ -18981,10 +19101,13 @@ function startLevel(i){
   introHint=levels[i].hint||('Collect '+game.need+' Pellet'+(game.need===1?'':'s')+', then reach the Reactor.'+(game.grav?' Gravity is on.':''));
   if(startBombs(set,i)) introHint+=' You start with '+START_BOMBS+' red canisters: hold the drop key 2.5 s to drop one. '+game.bonus+' extra Pellets are hidden here: take 5 for Fantastic, 10 for Superb.';
   showIntro(levelLabel(i),kc>=0?kname:'Classic level',theme.fl[3]);
+  // Coach waits until the intro strip finishes so it does not fight the level title.
+  if(!seenTips&&set==='remake'&&i===0) setTimeout(maybeStartCoach,Math.max(400,INTRO_MS+80));
   try{cv.focus({preventScroll:true});}catch(e){}
 }
 function pause(){
   if(screen!=='play'||game.state!=='play') return;
+  hideCoach();
   screen='paused';clearInput();cv.classList.add('paused');
   dialog('Paused',esc(levelLabel(cur)),[['resume','Resume'],['retry','Restart'],['levels','Pick a level'],['help','How to play']].concat(coarse?[['controls','Controls']]:[['settings','Settings']]),'pop');
 }
@@ -19256,6 +19379,15 @@ ov.addEventListener('click',function(e){
     }
     case 'togglesound':save.sound=!save.sound;persist();soundLabel();if(save.sound) audioInit();showMenu();break;
     case 'togglemusic':toggleMusic();showMenu();break;
+    case 'toggleexit':setConfirmExit(!confirmExitOn());showMenu();break;
+    case 'exitstay':
+      if(exitReturn==='paused'&&game&&game.state==='play'){screen='play';pause();}
+      else if(exitReturn==='play'&&game&&game.state==='play') resume();
+      else if(wantPick()) openPick();
+      else showMenu();
+      exitReturn='';
+      break;
+    case 'exitnow':exitReturn='';leaveApp();break;
     case 'back':resumeGame();break;
     case 'help':showHelp(screen==='paused'?'pause':'menu');break;
     case 'helpnext':helpPage++;renderHelp();break;
@@ -19364,6 +19496,10 @@ addEventListener('keydown',function(e){
     if(e.code==='Escape'){closeHelp();e.preventDefault();}
     else if((e.code==='Enter'&&!onButton)||e.code==='ArrowRight'){if(helpPage>=helpPages().length-1) closeHelp();else{helpPage++;renderHelp();}e.preventDefault();}
     else if(e.code==='ArrowLeft'||e.code==='Backspace'){if(helpPage>0){helpPage--;renderHelp();}e.preventDefault();}
+    return;
+  }
+  if(screen==='exitconfirm'){
+    if(e.code==='Escape'){const stay=ov.querySelector('[data-act="exitstay"]');if(stay) stay.click();e.preventDefault();}
     return;
   }
   if(screen==='play'){

@@ -97,7 +97,7 @@ export class Markers {
     const flat = (color, opacity, map) => new THREE.MeshBasicMaterial({ color, map: map || null, opacity, transparent: true, depthWrite: false });
     this.kinds = {
       last: [plane, flat('#ffcf3f', .42, tint), .004], sel: [plane, flat('#3aa0ff', .72, tint), .006],
-      check: [plane, flat('#ff2a1a', .85, tint), .007], hint: [plane, flat('#a35cff', .75, tint), .008],
+      hint: [plane, flat('#a35cff', .75, tint), .008],
       hover: [new THREE.RingGeometry(.4, .46, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2).scale(1.06, 1, 1.06), flat('#ffffff', .85), .012],
       dot: [new THREE.CircleGeometry(.15, 28).rotateX(-Math.PI / 2), flat('#1766c2', .95), .014],
       halo: [new THREE.CircleGeometry(.2, 28).rotateX(-Math.PI / 2), flat('#fff9ec', .9), .011],
@@ -117,10 +117,10 @@ export { FINISH };
 
 // Snow settling on the squares while you play. Pieces press tracks into it as they go.
 export class SnowCover {
-  constructor(scene, { mud = false } = {}) {
+  constructor(scene, { mud = false, col } = {}) {
     this.mud = mud; const c = this.canvas = document.createElement('canvas'); c.width = c.height = this.S = 1024; this.g = c.getContext('2d');
     this.tex = new THREE.CanvasTexture(c); this.tex.anisotropy = 8;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 8.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: mud ? '#2c1a0c' : '#e8f0ff', alphaMap: this.tex, bumpMap: mud ? null : this.tex, bumpScale: 2.5, roughness: .95, transparent: true, opacity: mud ? .6 : .42, depthWrite: false }));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 8.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: col || mud && '#2c1a0c' || '#e8f0ff', alphaMap: this.tex, bumpMap: mud ? null : this.tex, bumpScale: 2.5, roughness: .95, transparent: true, opacity: mud ? .6 : .42, depthWrite: false }));
     mesh.position.y = .0025; mesh.receiveShadow = true; scene.add(mesh); this.acc = 0; this.fade = 0; this.reset();
   }
   blob(x, y, r, a, v = 255) { const g = this.g, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${v},${v},${v},${a})`); q.addColorStop(.55, `rgba(${v},${v},${v},${a * .7})`); q.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }

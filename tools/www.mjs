@@ -1,5 +1,6 @@
 // Gathers what the apps ship into www/ (Capacitor's webDir): welcome (index.html), the game
-// (play.html), and the classic level data the game fetches next to it. Nothing else in the repo
+// (play.html), the classic level data the game fetches next to it, and the two 3D games, each one
+// offline page in its own folder. Nothing else in the repo
 // (levels/, tools/, tests/) is needed at run time.
 // Capacitor always opens index.html, so the welcome is the start screen and Play opens play.html.
 // The app copy of the game gets data-app on <html>, which makes it show the on-screen keys
@@ -36,8 +37,21 @@ copyFileSync(join(ROOT, 'sw.js'), join(OUT, 'sw.js'));
 cpSync(join(ROOT, 'icons'), join(OUT, 'icons'), { recursive: true });
 
 const game = appPage('play.html');
-const stamped = game.replace(/<html(?=[\s>])/, '<html data-app');
+// Back, Exit and silence in the background, for all three games.
+const shell = `<script>\n${readFileSync(join(ROOT, 'tools', 'app-shell.js'), 'utf8')}</script>\n`;
+const withShell = (page, name) => {
+  const out = page.replace(/<meta charset=[^>]*>\s*/i, (m) => m + shell); // after the charset, which has to stand at the very top
+  if (out === page) throw new Error(`${name} has no charset line`);
+  return out;
+};
+const stamped = game.replace(/<html(?=[\s>])/, '<html data-app data-robomind');
 if (stamped === game) throw new Error('play.html has no <html> tag to mark as the app');
-writeFileSync(join(OUT, 'play.html'), stamped);
+writeFileSync(join(OUT, 'play.html'), withShell(stamped, 'play.html'));
 
-console.log('www/: index.html (welcome), play.html (game, data-app), gamedata.txt, privacy.html, PWA icons/manifest/sw');
+for (const g of ['santa-chess', 'stratego']) {
+  mkdirSync(join(OUT, g));
+  writeFileSync(join(OUT, g, 'index.html'), withShell(appPage(join(g, 'index.html')), g));
+  copyFileSync(join(ROOT, g, 'THIRD-PARTY-LICENSES.txt'), join(OUT, g, 'THIRD-PARTY-LICENSES.txt'));
+}
+
+console.log('www/: index.html (welcome), play.html (game, data-app), santa-chess/, stratego/, gamedata.txt, privacy.html, PWA icons/manifest/sw');

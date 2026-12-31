@@ -3,6 +3,7 @@ import { Game, Search, choose, from, to, promo, flag, captured, isEp, isCastle, 
 import { Stage, ease } from './stage.js';
 import { GROUND } from './world.js';
 import { Markers, SnowCover, ContactShadows, Trail, at, squareAt } from './board.js';
+import { CheckSign } from './check.js';
 import { walk, walkTime } from './walk.js';
 import { twinkle, blow } from './kit.js';
 import { makePiece, joint, unjoint, useBases, usePieces, warmUp, portraits, CHESS } from './pieces.js';
@@ -21,7 +22,7 @@ const store = {
 
 const SIZE = 1.1, PILE = .76;
 let T = null;                  // the theme in play, from themes.js
-let stage, world, marks, pics, cover, shade, trail;
+let stage, world, marks, pics, cover, shade, trail, danger;
 let game = new Game(), cfg = { mode: 'ai', level: 'easy', human: 1 };
 let phase = 'menu';            // menu | play | over
 let restand = false;            // the bases were switched while a piece was moving
@@ -178,7 +179,7 @@ async function play(m, dropped = false) {
   if (id !== turnId) return;
   busy = false; if (restand) { restand = false; sync(); } over = game.result(); paint(); hud();
   if (over) return finish();
-  if (game.pos.inCheck()) { sound.play('check'); toast('Check!'); }
+  if (game.pos.inCheck()) { sound.play('check'); toast(cfg.mode === 'ai' && game.pos.side === cfg.human ? 'Check! Save your king' : 'Check!', 2600, true); }
   say(`${T.team[side]}: ${spoken(m, side)}${game.pos.inCheck() ? ', check' : ''}.`);
   if (cfg.mode === 'two') { await stage.wait(.45); if (id === turnId) { view = game.pos.side; home(); hud(); } } else think();
 }
@@ -314,19 +315,21 @@ function paint() {
   marks.set('last', playing && last ? [from(last), to(last)] : []); marks.set('sel', sel >= 0 ? [sel] : []); marks.set('hint', hint || []);
   if (playing && !busy) trails();
   if (playing && sel >= 0 && hover >= 0 && hover !== sel && legal.some(m => to(m) === hover)) trail.show(2, sel, hover, { color: '#1766c2', opacity: .8, knight: Math.abs(game.pos.b[sel]) === N }); else trail.hide(2);
-  marks.set('check', playing && !busy && pos.inCheck() ? [pos.king[pos.side > 0 ? 0 : 1]] : []); marks.set('hover', cursor >= 0 ? [cursor] : hover >= 0 ? [hover] : []);
+  const king = pos.king[pos.side > 0 ? 0 : 1], bad = playing && !busy && pos.inCheck(); danger.set(bad ? king : -1, bad ? attackers(pos, king) : []); marks.set('hover', cursor >= 0 ? [cursor] : hover >= 0 ? [hover] : []);
   const t = [...new Set(legal.map(to))], take = t.filter(s => pos.b[s] || legal.some(m => to(m) === s && isEp(m))); marks.targets(t.filter(s => !take.includes(s)), take);
 }
+// Who stands ready to take the king: what the other side could do if it were to move now.
+function attackers(pos, king) { pos.makeNull(); const l = [...new Set(pos.gen().filter(m => to(m) === king).map(from))]; pos.unmakeNull(); return l; }
 let toastT = 0;
-function toast(s, ms = 1500) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+function toast(s, ms = 1500, alarm = false) { const t = $('toast'); t.textContent = s; t.classList.toggle('alarm', alarm); t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 const say = s => { $('live').textContent = s; };
 
 function hud(thinking = false) {
-  world.mood?.(game.pos.side, !over && game.pos.inCheck());
+  const bad = !over && !busy && game.pos.inCheck(); world.mood?.(game.pos.side, !over && game.pos.inCheck()); $('alarm').className = bad ? cfg.mode === 'two' || game.pos.side === cfg.human ? 'mine' : 'theirs' : '';
   const top = -view, got = taken(), VAL = [0, 1, 3, 3, 5, 9, 0]; let bal = 0; for (const p of got) bal -= Math.sign(p) * VAL[Math.abs(p)];
   for (const [id, side] of [['tagTop', top], ['tagBot', view]]) {
     const el = $(id), who = cfg.mode === 'two' ? '' : side === cfg.human ? 'You' : 'Computer, ' + LEVEL[cfg.level].toLowerCase();
-    el.dataset.team = side > 0 ? 'one' : 'two'; el.classList.toggle('turn', !over && game.pos.side === side);
+    el.dataset.team = side > 0 ? 'one' : 'two'; el.classList.toggle('turn', !over && game.pos.side === side); el.classList.toggle('danger', bad && game.pos.side === side);
     el.querySelector('.face').src = pics['face' + side]; el.querySelector('.nm').textContent = T.team[side]; el.querySelector('.who').textContent = who;
     const list = got.filter(p => Math.sign(p) === -side).sort((a, b) => Math.abs(b) - Math.abs(a)), box = el.querySelector('.got');
     const count = new Map(); for (const p of list) count.set(p, (count.get(p) || 0) + 1);
@@ -334,7 +337,7 @@ function hud(thinking = false) {
     const lead = bal * side; if (lead > 0) { const b = document.createElement('b'); b.textContent = '+' + lead; b.title = 'Points ahead'; box.append(b); }
   }
   const side = game.pos.side;
-  $('status').textContent = over ? 'Game over' : thinking || (cfg.mode === 'ai' && side !== cfg.human) ? `${T.team[side]} is thinking…` : (cfg.mode === 'two' ? `${T.team[side]} to move` : 'Your move') + (!busy && game.pos.inCheck() ? ', you are in check' : '');
+  $('status').textContent = over ? 'Game over' : thinking || (cfg.mode === 'ai' && side !== cfg.human) ? `${T.team[side]} is thinking…` : (cfg.mode === 'two' ? `${T.team[side]} to move` : 'Your move'); if (bad) $('status').textContent = cfg.mode === 'ai' && side !== cfg.human ? `Check! ${T.team[side]} must save the king` : cfg.mode === 'two' ? `Check! ${T.team[side]}, save your king` : 'Check! Save your king'; $('status').classList.toggle('danger', bad);
   $('undo').disabled = !game.moves.length || (cfg.mode === 'ai' && cfg.human < 0 && game.moves.length < 2); $('hint').disabled = !mine();
   const ol = $('moves'); ol.replaceChildren();
   for (let i = 0; i < game.sans.length; i += 2) { const li = document.createElement('li'); for (const j of [i, i + 1]) { const s = document.createElement('span'); s.textContent = game.sans[j] || ''; if (j === game.sans.length - 1) s.className = 'now'; li.append(s); } ol.append(li); }
@@ -347,7 +350,7 @@ function show(p) {
 function toMenu() {
   turnId++; busy = false; clearSel(); hint = null; toggleList(false); show('menu');
   const s = store.get('game'); $('resume').hidden = !(s && s.moves?.length);
-  marks.group.visible = trail.group.visible = false; if (over) { game = new Game(); over = null; sync(); } menuView(); paint(); $('start').focus({ preventScroll: true });
+  marks.group.visible = trail.group.visible = false; danger.set(-1, []); if (over) { game = new Game(); over = null; sync(); } menuView(); paint(); $('start').focus({ preventScroll: true });
 }
 const menuView = () => stage.cinema(stage.at.az, { dist: 12.4, el: 13, y: 1.5, ...T.cine }); // the north is seen from lower down, for the sky
 function begin(moves, c) {
@@ -387,13 +390,13 @@ function castRows() {
 
 async function main() {
   await new Promise(r => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 150); }); // let the loader show before the heavy work
-  await Promise.all(['700 40px "Sansita Swashed Variable"', '400 16px "Sansita"', '700 16px "Sansita"', '600 40px "Bodoni Moda Variable"', '400 16px "Libre Caslon Text"', '700 16px "Libre Caslon Text"', '400 40px "Metamorphous"', '400 40px "Uncial Antiqua"', '400 16px "Alegreya"', '700 16px "Alegreya"', '700 40px "Grenze Gotisch Variable"', '400 16px "Grenze"', '700 16px "Grenze"'].map(f => document.fonts.load(f))).catch(() => {});
+  await Promise.all(['700 40px "Chakra Petch"', '500 16px "Chakra Petch"', '700 40px "Sansita Swashed Variable"', '400 16px "Sansita"', '700 16px "Sansita"', '600 40px "Bodoni Moda Variable"', '400 16px "Libre Caslon Text"', '700 16px "Libre Caslon Text"', '400 40px "Metamorphous"', '400 40px "Uncial Antiqua"', '700 40px "Cinzel"', '400 16px "Alegreya"', '700 16px "Alegreya"', '700 40px "Grenze Gotisch Variable"', '400 16px "Grenze"', '700 16px "Grenze"'].map(f => document.fonts.load(f))).catch(() => {});
   try { stage = new Stage($('board'), calm); } catch { $('loading').innerHTML = '<p>This game needs WebGL, and this browser has it switched off. Turn on hardware acceleration in the browser settings, then reload.</p>'; return; }
-  marks = new Markers(stage.scene); shade = new ContactShadows(stage.scene); trail = new Trail(stage.scene); ai.init();
-  const asked = /viking|ragnar|odin|loki|norse/i.test(location.hash) ? 'norse' : /ember|orc|fantasy|kingdom|warband/i.test(location.hash) ? 'orcs' : /waterloo|napoleon/i.test(location.hash) ? 'war' : /scot|wallace|stirling|braveheart|england/i.test(location.hash) ? 'scots' : /christmas|santa/i.test(location.hash) ? 'xmas' : store.get('theme'); useBases(store.get('bases') !== false); useTheme(THEMES[asked] ? asked : 'xmas');
+  marks = new Markers(stage.scene); danger = new CheckSign(stage.scene, calm); shade = new ContactShadows(stage.scene); trail = new Trail(stage.scene); ai.init();
+  const asked = /viking|ragnar|odin|loki|norse/i.test(location.hash) ? 'norse' : /ember|orc|fantasy|kingdom|warband/i.test(location.hash) ? 'orcs' : /waterloo|napoleon/i.test(location.hash) ? 'war' : /scot|wallace|stirling|braveheart|england/i.test(location.hash) ? 'scots' : /egypt|rome|roman|nile|cleopatra|caesar|pharaoh/i.test(location.hash) ? 'nile' : /mars|robot|alien|space/i.test(location.hash) ? 'mars' : /christmas|santa/i.test(location.hash) ? 'xmas' : store.get('theme'); useBases(store.get('bases') !== false); useTheme(THEMES[asked] ? asked : 'xmas');
   let idle = 14; stage.onFrame.push(dt => {
     { const f = world.fog, thick = f.thick ??= f.density; f.density = thick * (TOUCH.matches ? 1 - THREE.MathUtils.smoothstep(stage.at.el, 22, 42) : 1); } // on a phone, seen from above, fog would lie over the whole board
-    world.update(dt); world.px(innerHeight * stage.ratio / (2 * Math.tan(17 * Math.PI / 180))); if (!calm) cover.fall(dt);
+    world.update(dt); danger.update(dt); world.px(innerHeight * stage.ratio / (2 * Math.tan(17 * Math.PI / 180))); if (!calm) cover.fall(dt);
     const now = world.t, resting = phase !== 'over' && !busy && !calm;
     if (resting) for (const [s, m] of men) {
       // Everyone breathes a little; the piece you pick up dances.

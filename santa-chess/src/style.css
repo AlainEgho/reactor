@@ -68,6 +68,13 @@ legend{font-weight:700;margin-bottom:7px}
 #list[aria-expanded=true]{background:var(--paper);color:var(--ink)}
 #toast{position:fixed;left:50%;top:max(20px,env(safe-area-inset-top));translate:-50% -16px;z-index:4;padding:8px 22px 10px;border-radius:12px;background:var(--berry);color:#fff;font:700 25px/1.2 var(--head);opacity:0;pointer-events:none;transition:opacity .2s,translate .2s;white-space:nowrap}
 #toast.on{opacity:1;translate:-50% 0}
+/* Check: the message, the king's name plate and the edge of the screen turn red. */
+#toast.alarm{background:#d5140a!important;color:#fff!important;font-size:34px;padding:10px 30px 13px;box-shadow:0 0 0 3px #fff,0 0 46px 6px rgba(255,40,20,.75)}#toast.alarm.on{animation:hit .5s cubic-bezier(.2,1.6,.4,1)}
+#status.danger{background:#d5140a!important;color:#fff!important;animation:beat 1.01s ease-in-out infinite}
+.tag.danger{background:#ffd9d2!important;animation:beat2 1.01s ease-in-out infinite}.tag.danger .nm,.tag.danger .who{color:#a80d05!important}
+#alarm{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .25s;box-shadow:inset 0 0 130px 26px rgba(230,20,8,.7)}#alarm.mine{opacity:1;animation:edge 1.01s ease-in-out infinite}#alarm.theirs{opacity:.42}
+@keyframes hit{0%{scale:.5}60%{scale:1.12}100%{scale:1}}@keyframes beat{50%{box-shadow:0 0 0 3px #fff,0 0 26px 4px rgba(255,40,20,.9)}}@keyframes beat2{50%{filter:drop-shadow(0 0 9px #ff2414) drop-shadow(0 0 3px #ff2414)}}@keyframes edge{50%{opacity:.5}}
+@media (prefers-reduced-motion:reduce){#toast.alarm.on,#status.danger,.tag.danger,#alarm.mine{animation:none}}
 
 #hoho{position:fixed;left:0;top:0;z-index:2;padding:6px 16px 8px;border-radius:14px;background:var(--paper);color:var(--berry);font:700 22px/1.2 var(--head);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .18s}
 #hoho.on{opacity:1}
@@ -117,10 +124,12 @@ dialog::backdrop{background:rgba(var(--shade),.66)}
   #tagBot{bottom:calc(var(--b) + 112px)}
   #bar{width:calc(100% - 16px)}.btns{width:100%;justify-content:space-between}
   .btns button{min-width:0;flex:1;padding:7px 1px 6px;font-size:12.500px}
-  #toast{top:auto;bottom:calc(var(--b) + 190px);font-size:22px}
+  #toast{top:auto;bottom:calc(var(--b) + 190px);font-size:22px}#toast.alarm{font-size:25px;padding:8px 20px 10px}
   #panel{left:8px;right:8px;width:auto;top:auto;height:44vh;bottom:calc(var(--b) + 108px);z-index:5}
   #cast header{padding-left:16px}#castRows{padding:0 14px 14px}#castRows img{width:58px;height:58px}#castRows div{margin-left:14px}
 }
+/* A narrow window: the lower name stands above the buttons, not under them. */
+@media (max-width:1150px) and (min-height:521px) and (min-aspect-ratio:21/20){#tagBot{bottom:calc(var(--b) + 78px)}}
 /* ---------- Phones on their side ---------- */
 @media (max-height:520px) and (min-aspect-ratio:21/20){
   #menu{justify-content:flex-start;padding-top:16px}h1{font-size:44px}.lead{margin:4px 0 12px;font-size:16px}#form{gap:10px}
@@ -208,7 +217,7 @@ body:has(#over:not([hidden])) #bar{visibility:hidden}
 @media (max-aspect-ratio:21/20){[data-theme=scots] h1{font-size:clamp(44px,14.500vw,80px)}}
 @media (max-height:520px) and (min-aspect-ratio:21/20){[data-theme=scots] h1{font-size:40px}[data-theme=scots] .tag .nm{font-size:15px}}
 /* Short, wide windows: the choices go side by side so Start stays in view. */
-@media (max-height:660px) and (min-aspect-ratio:21/20){#menu{width:min(780px,100%)}#form{grid-template-columns:auto auto;gap:14px 34px;align-items:end}#form .go{grid-column:1}#form .link{justify-self:start}}
+@media (max-height:760px) and (min-aspect-ratio:21/20){#menu{width:min(780px,100%)}#form{grid-template-columns:auto auto;gap:14px 34px;align-items:end}#form .go{grid-column:1}#form .link{justify-self:start}}
 @media (max-height:420px) and (min-aspect-ratio:21/20){.lead{display:none}h1{margin-bottom:10px}}
 /* Five battles to choose from: smaller choices on small phones. */
 @media (max-width:420px),(max-height:640px) and (min-aspect-ratio:21/20){[data-theme] .opts{gap:6px}[data-theme] .opts span{padding:8px 10px 9px;font-size:14.500px}}
@@ -216,3 +225,39 @@ body:has(#over:not([hidden])) #bar{visibility:hidden}
 /* The five battles on one line of their own on phones held sideways, and a tighter menu on short upright ones. */
 @media (max-height:420px) and (min-aspect-ratio:21/20){#menu{padding-top:8px}#form{gap:7px 34px}#form fieldset:first-of-type{grid-column:1/-1}#form .go{grid-column:auto}#form .main{padding-top:10px;padding-bottom:12px}}
 @media (max-height:700px) and (max-aspect-ratio:21/20){[data-theme] .lead{font-size:16.500px;line-height:1.25}[data-theme] h1{font-size:clamp(36px,12.500vw,60px)}#form{gap:10px}[data-theme] .opts span{padding-top:7px;padding-bottom:8px}}
+/* ---------- The Nile: papyrus, faience and gold ---------- */
+[data-theme=nile]{
+  --night:#1c120a;--veil:rgba(38,21,10,.86);--shade:30,17,8;--paper:#f4e4bf;--paper2:#e0c893;--ink:#2b1b0d;--soft:#6d563a;
+  --berry:#0c7f8a;--berry2:#07545e;--holly:#1d6a45;--gold:#ffc94f;--cream:#fdf3da;--one:#12a3ab;--two:#c0202b;
+  --head:"Cinzel","Trajan Pro",Georgia,serif;--text:"Alegreya",Georgia,serif;font-size:18px;
+  --frieze:repeating-linear-gradient(90deg,#173f8c 0 12px,#e3b04a 12px 15px,#12a3ab 15px 27px,#e3b04a 27px 30px,#c9452e 30px 42px,#e3b04a 42px 45px);
+}
+[data-theme=nile] h1{font-weight:700;font-size:clamp(50px,6.400vw,90px);line-height:1;letter-spacing:.01em;text-shadow:0 2px 0 #7a3d12,0 4px 26px rgba(0,0,0,.65)}
+[data-theme=nile] h2,[data-theme=nile] #toast,[data-theme=nile] #hoho,[data-theme=nile] .tag .nm{font-family:var(--text);font-weight:700}
+[data-theme=nile] .lead{font-size:20px;line-height:1.3}
+[data-theme=nile] .main,[data-theme=nile] .opts span,[data-theme=nile] #toast,[data-theme=nile] #status,[data-theme=nile] .second{border-radius:3px}
+[data-theme=nile] .main{font-size:22px;border:2px solid #f0bd55;box-shadow:inset 0 0 0 1px rgba(255,240,200,.35),inset 0 -4px 0 var(--berry2)}[data-theme=nile] .main:hover{background:#0f929e}[data-theme=nile] .main:active{box-shadow:inset 0 -1px 0 var(--berry2)}
+[data-theme=nile] .btns,[data-theme=nile] .btns button,[data-theme=nile] #panel,[data-theme=nile] #over,[data-theme=nile] dialog,[data-theme=nile] #promoRow button,[data-theme=nile] #hoho{border-radius:3px}
+[data-theme=nile] #panel,[data-theme=nile] #over,[data-theme=nile] dialog{border:2px solid #b8862f;background-image:var(--frieze);background-size:auto 7px;background-repeat:repeat-x;box-shadow:0 14px 44px rgba(0,0,0,.5)}
+[data-theme=nile] .tag{clip-path:none;padding-left:14px;border:2px solid #b8862f;border-radius:3px}[data-theme=nile] .tag::before{display:none}[data-theme=nile] .tag:not(.turn){background:#cdb584}[data-theme=nile] .tag:not(.turn) .who{color:#4a3820}
+[data-theme=nile] .tag .who{font-size:15px}[data-theme=nile] #moves,[data-theme=nile] .got{font-variant-numeric:lining-nums}[data-theme=nile] #over h2{font-size:38px}
+@media (max-aspect-ratio:21/20){[data-theme=nile] h1{font-size:clamp(44px,14.500vw,80px)}}
+@media (max-height:520px) and (min-aspect-ratio:21/20){[data-theme=nile] h1{font-size:40px}[data-theme=nile] .tag .nm{font-size:15px}}
+/* ---------- Mars: glass, steel and light ---------- */
+[data-theme=mars]{
+  --night:#130d1f;--veil:rgba(18,12,34,.86);--shade:14,8,24;--paper:#e8eef6;--paper2:#c3cede;--ink:#121a2b;--soft:#4c5a72;
+  --berry:#1473d8;--berry2:#0b4488;--holly:#2f7d2a;--gold:#5fe0ff;--cream:#eef6ff;--one:#1f8fe8;--two:#6fb820;
+  --head:"Chakra Petch","Segoe UI",system-ui,sans-serif;--text:"Chakra Petch","Segoe UI",system-ui,sans-serif;font-size:17px;
+  --cut:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+}
+[data-theme=mars] h1{font-weight:700;font-size:clamp(50px,6.400vw,92px);line-height:.98;letter-spacing:0;text-shadow:0 0 26px rgba(53,224,255,.45),0 3px 0 #0b3f78}
+[data-theme=mars] h2,[data-theme=mars] #toast,[data-theme=mars] #hoho{font-family:var(--head);font-weight:700}[data-theme=mars] h2{font-size:26px}[data-theme=mars] #toast{font-size:18px}
+[data-theme=mars] .tag .nm{font-family:var(--text);font-weight:500}
+[data-theme=mars] .lead{font-size:19px;line-height:1.35}
+[data-theme=mars] .main,[data-theme=mars] .opts span,[data-theme=mars] #toast,[data-theme=mars] #status,[data-theme=mars] .second,[data-theme=mars] .btns,[data-theme=mars] .btns button,[data-theme=mars] #promoRow button,[data-theme=mars] #hoho{border-radius:2px}
+[data-theme=mars] .main{font-family:var(--head);font-size:19px;border:0;clip-path:var(--cut);background:linear-gradient(180deg,#2b95ff,#0f62c4);box-shadow:inset 0 0 0 2px rgba(143,232,255,.65)}[data-theme=mars] .main:hover{background:linear-gradient(180deg,#46a6ff,#1a74dc)}
+[data-theme=mars] #panel,[data-theme=mars] #over,[data-theme=mars] dialog{border-radius:3px;border:1px solid #6fc9f5;border-top:6px solid;border-image:repeating-linear-gradient(115deg,#ffc21a 0 14px,#15171a 14px 28px) 6;box-shadow:0 14px 44px rgba(0,0,0,.55),0 0 34px rgba(53,224,255,.18)}
+[data-theme=mars] .tag{clip-path:none;padding-left:14px;border:1px solid #5fb8e8;border-radius:3px}[data-theme=mars] .tag::before{display:none}[data-theme=mars] .tag:not(.turn){background:#a3b0c4}[data-theme=mars] .tag:not(.turn) .who{color:#26334a}
+[data-theme=mars] .tag .who{font-size:15px}
+@media (max-aspect-ratio:21/20){[data-theme=mars] h1{font-size:clamp(42px,14vw,78px)}}
+@media (max-height:520px) and (min-aspect-ratio:21/20){[data-theme=mars] h1{font-size:40px}[data-theme=mars] .tag .nm{font-size:15px}}
