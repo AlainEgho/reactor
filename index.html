@@ -30,11 +30,11 @@ a{color:inherit}
 .haze{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(5,7,10,.62),rgba(5,7,10,.9))}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* ---------- The games: one icon each, in a row, or two to a row on an upright phone ---------- */
+/* ---------- The games: one icon each, three to a row, or two on an upright phone ---------- */
 .games{
-  height:100%;display:flex;align-items:center;justify-content:center;gap:var(--gap);
-  --gap:clamp(12px,2.2vw,44px);--s:min(16.6vw,62dvh,340px);
-  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  height:100%;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:var(--gap);
+  --gap:clamp(12px,4.4dvh,44px);--s:min(25vw,39dvh,340px);
+  padding:env(safe-area-inset-top) max(env(safe-area-inset-right),calc((100vw - 3*var(--s) - 2*var(--gap))/2 - 4px)) env(safe-area-inset-bottom) max(env(safe-area-inset-left),calc((100vw - 3*var(--s) - 2*var(--gap))/2 - 4px));
 }
 .play{
   position:relative;display:block;flex:none;width:var(--s);height:var(--s);border-radius:23%;
@@ -45,9 +45,10 @@ a{color:inherit}
 .robo{--g:79,184,255}.chess{--g:229,64,47;animation-delay:.08s}.army{--g:232,178,92;animation-delay:.16s}
 .play:hover,.play:focus-visible{transform:translateY(-6px) scale(1.04);outline:none;box-shadow:0 0 0 5px #fff,0 30px 70px rgba(0,0,0,.6),0 0 120px rgba(var(--g),.6)}
 .play:active{transform:scale(.97)}
-@media (max-aspect-ratio:4/5){.games{flex-wrap:wrap;align-content:center;--gap:clamp(14px,4.6vw,40px);--s:min(41vw,27dvh)}}
+@media (max-aspect-ratio:4/5){.games{--gap:clamp(14px,4.6vw,40px);--s:min(41vw,27dvh);padding-inline:calc((100vw - 2*var(--s) - var(--gap))/2 - 4px)}}
 .town{--g:120,205,90;animation-delay:.32s}
-.app .drive,.app .town{display:none} /* not packed into the phone apps yet */
+.fly{--g:96,176,255;animation-delay:.4s}
+.app .drive,.app .town,.app .fly{display:none} /* not packed into the phone apps yet */
 .drive{--g:255,122,60;animation-delay:.24s}
 
 /* The flash when a game is chosen */
@@ -63,13 +64,14 @@ a{color:inherit}
 <main class="hero" id="hero">
   <canvas id="plant" aria-hidden="true"></canvas>
   <div class="haze" aria-hidden="true"></div>
-  <h1 class="sr">RoboMind, Chess, The Hidden Hand, Golden Gate Rush and Twotown</h1>
+  <h1 class="sr">RoboMind, Chess, The Hidden Hand, Golden Gate Rush, Twotown and F35</h1>
   <div class="games">
     <a class="play robo" id="play" href="play.html#pick" title="RoboMind"><img src="icons/robomind.webp" width="768" height="768" alt="Play RoboMind"></a>
     <a class="play chess" href="santa-chess/" title="Chess"><img src="icons/chess.webp" width="768" height="768" alt="Play Chess"></a>
     <a class="play army" href="stratego/" title="The Hidden Hand"><img src="icons/hidden-hand.webp" width="768" height="768" alt="Play The Hidden Hand"></a>
     <a class="play drive" href="golden-rush/" title="Golden Gate Rush"><img src="icons/golden-rush.webp" width="768" height="768" alt="Play Golden Gate Rush"></a>
     <a class="play town" href="merge/" title="Twotown"><img src="icons/twotown.webp" width="768" height="768" alt="Play Twotown"></a>
+    <a class="play fly" href="f35/" title="F35 – Urban Air Combat"><img src="icons/f35.webp" width="768" height="768" alt="Play F35 – Urban Air Combat"></a>
   </div>
 </main>
 <div class="flash" aria-hidden="true"></div>

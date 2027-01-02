@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#07121c">
+<title>F35 – Urban Air Combat</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307121c'/%3E%3Cpath d='M16 3l3 11 10 7v3l-10-2-1 4 3 2v1h-10v-1l3-2-1-4-10 2v-3l10-7z' fill='%23ff6a1f'/%3E%3C/svg%3E">
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="board" aria-label="The flight"></canvas>
+
+<div id="hud" hidden>
+  <div class="mission"><b id="h-name"></b><span id="h-check"></span><div class="way" id="h-way"><i></i></div></div>
+  <div class="points"><b id="h-points">0</b><span class="mult" id="h-mult"><em id="h-multn">×1</em><i><u></u></i></span></div>
+  <div class="foe" id="h-foe" hidden><span id="h-foename"></span><i><u></u></i></div>
+  <div class="gauge">
+    <div class="row"><span>Hull</span><b id="h-hull">100</b></div><i class="bar" id="h-hp"><s></s><u></u></i>
+    <div class="row"><span>Boost</span></div><i class="bar thin" id="h-fuel"><u></u></i>
+  </div>
+  <div class="dial">
+    <div><b id="h-speed">0</b><span>km/h</span></div><div class="alt"><b id="h-alt">0</b><span>m up</span></div>
+    <p><span id="h-missile">Missile <i><u></u></i></span><span><em>∞</em> Bolts</span><span id="h-flare"><em>∞</em> Flares</span></p>
+  </div>
+  <div id="aim"><svg viewBox="-40 -40 80 80" aria-hidden="true"><path d="M-30 0h13M17 0h13M0 17v9"/><path class="dot" d="M-2.2 0a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0"/><path class="corner" d="M-15-15l-5-5M15-15l5-5M-15 15l-5 5M15 15l5 5"/></svg></div>
+  <div id="mark"><svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-13L9 5 0 0-9 5z"/></svg><span id="h-dist"></span></div>
+  <div id="calls"></div><div id="big" aria-live="polite"></div><div id="tip" aria-live="polite"></div><div id="alarm">Hull critical</div>
+</div>
+
+<div id="touch" hidden>
+  <div id="stick"><div class="ring"><div id="knob"></div></div></div>
+  <button class="pad fire" id="t-fire" aria-label="Fire light bolts"><svg viewBox="0 0 24 24"><path d="M7 21V9l2-5 2 5v12zM13 21V9l2-5 2 5v12z"/></svg></button>
+  <button class="pad boost" id="t-boost">Boost</button><button class="pad flare" id="t-flare">Flare</button><button class="pad missile" id="t-missile">Missile</button><button class="pad roll" id="t-roll">Roll</button><button class="pad brake" id="t-brake">Slow</button>
+</div>
+<div id="corner" hidden><button id="t-camera" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button id="t-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+
+<div id="brief"><p></p><h2></h2><span></span></div>
+<div id="bars"></div>
+
+<section class="screen" id="s-title" hidden>
+  <h1 class="logo"><span>F35</span><small>Urban Air Combat</small></h1>
+  <nav class="menu"><button data-do="start">Start game</button><button data-do="levels">Level select</button><button data-do="aircraft">Aircraft select</button><button data-do="garage">Garage</button><button data-do="settings">Settings</button><button data-do="scores">High scores</button></nav>
+  <div class="foot"><button class="small" data-do="music"></button><button class="small" data-do="full">Full screen</button></div>
+</section>
+
+<section class="screen wide" id="s-levels" hidden><header><button class="back" data-do="title">Back</button><h2>Level select</h2></header><div class="cards" id="l-cards"></div></section>
+
+<section class="screen side" id="s-aircraft" hidden><header><button class="back" data-do="title">Back</button><h2>Aircraft select</h2></header><div class="picker" id="a-list"></div><div class="sheet" id="a-sheet"></div></section>
+
+<section class="screen side" id="s-garage" hidden><header><button class="back" data-do="title">Back</button><h2>Garage</h2></header><div class="sheet"><h3>Paint</h3><div class="swatches" id="g-paint"></div><h3>Engine flame</h3><div class="swatches" id="g-trim"></div><h3>Light bolts</h3><div class="swatches" id="g-bolt"></div><p class="hint" id="g-hint"></p></div></section>
+
+<section class="screen panel" id="s-settings" hidden><header><button class="back" data-do="back">Back</button><h2>Settings</h2></header><div class="options" id="o-list"></div></section>
+
+<section class="screen panel" id="s-scores" hidden><header><button class="back" data-do="title">Back</button><h2>High scores</h2></header><div class="two"><div><h3>Best flights</h3><ol id="c-runs"></ol></div><div><h3>Honours <span id="c-count"></span></h3><ul id="c-won"></ul></div></div></section>
+
+<section class="screen box" id="s-pause" hidden><h2>Paused</h2><p id="p-note"></p><nav class="menu"><button data-do="resume">Resume</button><button data-do="checkpoint">Back to checkpoint</button><button data-do="again">Restart mission</button><button data-do="settings">Settings</button><button data-do="title">Main menu</button></nav><div class="keys" id="p-keys"></div></section>
+
+<section class="screen box" id="s-over" hidden><h2 class="hot">You crashed</h2><p id="v-why"></p><div class="final"><b id="v-points">0</b><span id="v-best"></span></div><nav class="menu"><button data-do="checkpoint">From checkpoint</button><button data-do="again">Restart mission</button><button data-do="title">Main menu</button></nav></section>
+
+<section class="screen box won" id="s-won" hidden><p class="over" id="w-level"></p><h2 id="w-title"></h2><div class="final"><b id="w-points">0</b><span id="w-medal"></span></div><table id="w-table"></table><div id="w-new"></div><nav class="menu row"><button data-do="next">Next mission</button><button data-do="again">Fly again</button><button data-do="title">Main menu</button></nav></section>
+
+<div id="load"><div class="logo"><span>F35</span></div><p id="d-text">Building the city</p><i><u id="d-bar"></u></i></div>
+<div id="fail" hidden><h2>This device cannot draw the city</h2><p>The game needs WebGL 2. Turn on hardware acceleration in the browser settings, or try a current version of Chrome, Edge, Firefox or Safari.</p></div>
+<script>/*JS*/</script>
+</body>
+</html>

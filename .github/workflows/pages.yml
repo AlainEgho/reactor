@@ -23,7 +23,7 @@ jobs:
         run: |
           mkdir -p site/icons
           cp index.html play.html privacy.html gamedata.txt manifest.webmanifest sw.js CNAME .nojekyll site/
-          cp icons/icon-192.png icons/icon-512.png icons/apple-touch-icon.png icons/robomind.webp icons/chess.webp icons/hidden-hand.webp icons/golden-rush.webp icons/twotown.webp site/icons/
+          cp icons/icon-192.png icons/icon-512.png icons/apple-touch-icon.png icons/robomind.webp icons/chess.webp icons/hidden-hand.webp icons/golden-rush.webp icons/twotown.webp icons/f35.webp site/icons/
           mkdir -p site/santa-chess
           cp santa-chess/index.html santa-chess/THIRD-PARTY-LICENSES.txt site/santa-chess/
           mkdir -p site/stratego
@@ -32,6 +32,8 @@ jobs:
           cp golden-rush/index.html golden-rush/THIRD-PARTY-LICENSES.txt site/golden-rush/
           mkdir -p site/merge
           cp merge/index.html merge/THIRD-PARTY-LICENSES.txt site/merge/
+          mkdir -p site/f35
+          cp f35/index.html f35/THIRD-PARTY-LICENSES.txt site/f35/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
